@@ -1,0 +1,30 @@
+# Painel no mesmo servidor da automação. Só escuta em 127.0.0.1: ponha HTTPS na frente.
+name: clara-painel
+
+services:
+  painel:
+    build: .
+    image: clara-painel:0.1.0
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      BANCO_ARQUIVO: /app/dados/painel.db
+    volumes:
+      - dados:/app/dados
+      - ./marca:/app/marca:ro
+    networks: [automacao]
+    ports:
+      - "127.0.0.1:${PORTA_PAINEL:-3020}:3000"
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+networks:
+  # A rede criada pelo docker-compose da automação.
+  automacao:
+    external: true
+    name: ${REDE_AUTOMACAO:-backend-atendimento-ia_default}
+
+volumes:
+  dados:

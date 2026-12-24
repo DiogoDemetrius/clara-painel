@@ -1,0 +1,9 @@
+*
+!package.json
+!package-lock.json
+!.npmrc
+!next.config.ts
+!postcss.config.mjs
+!tsconfig.json
+!scripts
+!src

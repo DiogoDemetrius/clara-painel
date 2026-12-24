@@ -1,0 +1,47 @@
+{
+  "name": "clara-painel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.7"
+  },
+  "scripts": {
+    "dev": "next dev -p 3020",
+    "demo": "MODO_DEMONSTRACAO=true next dev -p 3020",
+    "build": "next build",
+    "start": "next start -p 3020",
+    "tipos": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:telas": "playwright test",
+    "usuario": "node --env-file-if-exists=.env scripts/usuario.ts"
+  },
+  "dependencies": {
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "geist": "1.10.0",
+    "lucide-react": "1.96.0",
+    "next": "16.5.3",
+    "radix-ui": "1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "sonner": "2.0.8",
+    "tailwind-merge": "3.7.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

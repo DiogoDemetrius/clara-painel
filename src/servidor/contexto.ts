@@ -1,0 +1,58 @@
+import 'server-only';
+import { randomBytes } from 'node:crypto';
+import type { Clinica } from '@/dominio/clinica';
+import type { Usuario } from '@/dominio/equipe';
+import { ambiente } from './ambiente';
+import { abrirBanco } from './banco';
+import { DadosDaApi } from './dados/api';
+import { DadosDeDemonstracao, EQUIPE_DEMO } from './dados/demo';
+import type { FonteDeDados } from './dados/fonte';
+import { Usuarios } from './usuarios';
+
+type Guardado = { usuarios?: Promise<Usuarios>; demo?: DadosDeDemonstracao; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
+// Um só por processo, mesmo com o Next carregando este módulo mais de uma vez.
+const global = globalThis as typeof globalThis & { __painel?: Guardado };
+const g = (global.__painel ??= {});
+
+/** Na demonstração, o banco vive na memória: não toca no arquivo da clínica e some ao reiniciar. */
+export function usuarios() {
+  return (g.usuarios ??= (async () => {
+    if (!ambiente().MODO_DEMONSTRACAO) return new Usuarios(abrirBanco(ambiente().BANCO_ARQUIVO));
+    const u = new Usuarios(abrirBanco(':memory:'));
+    for (const p of EQUIPE_DEMO) await u.criar({ ...p, senha: randomBytes(24).toString('hex'), trocarSenha: false });
+    return u;
+  })().catch((e) => {
+    g.usuarios = undefined;
+    throw e;
+  }));
+}
+
+export function dados(usuario: Pick<Usuario, 'email'>): FonteDeDados {
+  const a = ambiente();
+  if (a.MODO_DEMONSTRACAO) return (g.demo ??= new DadosDeDemonstracao());
+  return new DadosDaApi({ url: a.GESTAO_URL, token: a.GESTAO_TOKEN, usuario: usuario.email });
+}
+
+/** GET /clinica muda pouco: fica um minuto na memória. Não tem dado de paciente. */
+export async function clinica(usuario: Pick<Usuario, 'email'>): Promise<Clinica> {
+  if (g.clinica && g.clinica.ate > Date.now()) return g.clinica.valor;
+  const valor = await dados(usuario).clinica();
+  g.clinica = { valor, ate: Date.now() + 60_000 };
+  return valor;
+}
+
+const NOME_PADRAO = 'Painel da clínica';
+const esperar = (ms: number) => new Promise<never>((_, erro) => setTimeout(() => erro(new Error('demorou')), ms).unref());
+
+/**
+ * Nome e logo, também para telas sem login. Se a API estiver fora ou lenta, a página abre
+ * com um nome genérico, e só há nova tentativa depois de 15 segundos.
+ */
+export async function marca() {
+  const a = ambiente();
+  if (!a.MARCA_NOME && !(g.nome && g.nome.ate > Date.now())) {
+    const valor = Promise.race([clinica({ email: 'painel' }), esperar(3_000)]).then((c) => c.nome, () => NOME_PADRAO);
+    g.nome = { valor, ate: Date.now() + 15_000 };
+  }
+  return { nome: a.MARCA_NOME || (await g.nome!.valor), cor: a.MARCA_COR, temLogo: !!a.MARCA_LOGO };
+}

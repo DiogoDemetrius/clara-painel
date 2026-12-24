@@ -1,0 +1,38 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DadosDaApi } from '@/servidor/dados/api';
+
+const TOKEN = 'token-de-teste';
+const montar = (resposta: () => Response | Promise<Response>) => {
+  const logs: string[] = [];
+  const f = vi.fn(async (...a: Parameters<typeof fetch>) => (void a, resposta()));
+  vi.stubGlobal('fetch', f);
+  return { api: new DadosDaApi({ url: 'http://api/gestao/v1', token: TOKEN, usuario: 'ana@clinica.com', registrar: (l) => logs.push(l) }), f, logs };
+};
+afterEach(() => vi.unstubAllGlobals());
+
+describe('cliente da API de gestão', () => {
+  it('manda o token e quem está usando', async () => {
+    const { api, f } = montar(() => Response.json({ nome: 'X' }));
+    expect(await api.clinica()).toEqual({ nome: 'X' });
+    const [url, o] = f.mock.calls[0]!;
+    expect(url).toBe('http://api/gestao/v1/clinica');
+    expect(o).toMatchObject({ headers: { authorization: `Bearer ${TOKEN}`, 'x-gestao-usuario': 'ana@clinica.com' }, redirect: 'error', cache: 'no-store' });
+  });
+  it.each([
+    [409, { codigo: 'horario_ocupado', mensagem: 'Ocupado.' }, 'horario_ocupado', 'Ocupado.'],
+    [401, { message: 'Unauthorized' }, 'token_recusado', /suporte/],
+    [404, { message: 'Not Found' }, 'api_desligada', /desligada/],
+    [500, { message: 'x' }, 'falha_na_api', /Tente de novo/],
+  ])('traduz o erro %s', async (status, corpo, codigo, mensagem) => {
+    const { api, logs } = montar(() => Response.json(corpo, { status }));
+    const e = await api.clinica().catch((x) => x);
+    expect(e).toMatchObject({ codigo, status });
+    expect(e.message).toMatch(mensagem);
+    expect(JSON.stringify([e, logs])).not.toContain(TOKEN);
+  });
+  it('trata queda de rede e resposta que não é JSON', async () => {
+    for (const r of [() => Promise.reject(new Error('ECONNREFUSED')), () => new Response('<html>')]) {
+      expect(await montar(r).api.clinica().catch((x) => x)).toMatchObject({ codigo: 'sem_conexao' });
+    }
+  });
+});

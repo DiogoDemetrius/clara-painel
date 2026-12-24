@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+/* Tokens. As cores vêm de src/dominio/cores.ts, injetadas no layout com a marca da clínica. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-rebaixo: var(--rebaixo);
+  --color-linha: var(--linha);
+  --color-linha-forte: var(--linha-forte);
+  --color-tinta: var(--tinta);
+  --color-suave: var(--suave);
+  --color-acao: var(--acao);
+  --color-acao-viva: var(--acao-viva);
+  --color-acao-sobre: var(--acao-sobre);
+  --color-acao-suave: var(--acao-suave);
+  --color-alerta: var(--alerta);
+  --color-alerta-suave: var(--alerta-suave);
+  --color-perigo: var(--perigo);
+  --color-perigo-suave: var(--perigo-suave);
+  --color-agora: var(--agora);
+  --color-veu: light-dark(#191b1a59, #000000a6);
+
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+
+  --text-*: initial;
+  --text-legenda: 0.8125rem;
+  --text-legenda--line-height: 1.125rem;
+  --text-corpo: 0.875rem;
+  --text-corpo--line-height: 1.3125rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-secao: 0.9375rem;
+  --text-secao--line-height: 1.375rem;
+  --text-titulo: 1.375rem;
+  --text-titulo--line-height: 1.75rem;
+  --text-titulo--letter-spacing: -0.02em;
+  --text-destaque: 2.125rem;
+  --text-destaque--line-height: 2.375rem;
+  --text-destaque--letter-spacing: -0.03em;
+
+  --radius-*: initial;
+  --radius-p: 8px;
+  --radius-m: 10px;
+  --radius-g: 14px;
+  --radius-gg: 20px;
+  --radius-full: 999px;
+
+  --shadow-*: initial;
+  --shadow-baixa: 0 1px 2px light-dark(#191b1a14, #00000066);
+  --shadow-alta: 0 12px 40px light-dark(#191b1a26, #00000099);
+
+  --animate-surgir: surgir 160ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-subir: subir 220ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-pulsar: pulsar 1.6s ease-in-out infinite;
+}
+
+@keyframes surgir { from { opacity: 0; scale: 0.98; } }
+@keyframes subir { from { opacity: 0; translate: 0 24px; } }
+@keyframes pulsar { 50% { opacity: 0.5; } }
+
+@layer base {
+  :root { color-scheme: light dark; }
+  :root[data-theme="claro"] { color-scheme: light; }
+  :root[data-theme="escuro"] { color-scheme: dark; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--fundo);
+    color: var(--tinta);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled), [role="menuitem"], [role="menuitemradio"], label[for] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--acao); outline-offset: 2px; }
+  ::selection { background: var(--acao-suave); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
