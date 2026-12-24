@@ -1,5 +1,10 @@
 import type { Clinica, Expediente, Medico } from '@/dominio/clinica';
-import type { FonteDeDados } from './fonte';
+import {
+  type Bloqueio, type Consulta, dataDe, diaDaSemana, diaPorExtenso, expedienteNoDia, horaDe, instanteNaClinica, naClinica, paraHora, paraMinutos, type Presenca, somarDias,
+} from '@/dominio/agenda';
+import { mesmoTelefone } from '@/dominio/telefone';
+import { ErroDaApi } from './erros';
+import type { FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
 
 // Tudo aqui é inventado: nenhuma clínica, médico ou paciente real.
 const dia = (inicio: string, fim: string): Expediente => ({ inicio, fim, almoco: { inicio: '12:00', fim: '13:00' } });
@@ -25,11 +30,256 @@ const CLINICA: Clinica = {
   ],
 };
 
+/** 10:25 do dia útil de hoje (ou da próxima segunda), para a apresentação nunca cair numa clínica vazia. */
+export function agoraDaDemonstracao(real = Date.now()) {
+  let { data } = naClinica(real, CLINICA.fuso);
+  while (diaDaSemana(data) > 4) data = somarDias(data, 1);
+  return Date.parse(instanteNaClinica(data, '10:25', CLINICA.fuso));
+}
+
+const NOMES = `Beatriz Antunes|Antônio Vasques|Théo Martins|Rogério Pacheco|Rafael Teixeira|Neide Fagundes|Alice Barreto|Priscila Moura|Marina Lopes|Cláudio Peixoto|Davi Coutinho|Fábio Queiroz|Joana Cardoso|Vera Lúcia Pires|Lara Siqueira|Denise Carvalho|Paulo Henrique Dias|Sérgio Amaral|Miguel Arantes|Marcos Vilela|Sônia Ribeiro|Elza Monteiro|Cecília Rocha|Yara Campos|Lucas Fontes|Osvaldo Brandão|Noah Figueira|Gustavo Leal|Camila Duarte|Lourdes Azevedo|Helô Sampaio|Renan Castilho|Teresa Nogueira|Jorge Mansur|Bento Macedo|Patrícia Veloso|Igor Bastos|Célia Drummond|Valentina Prates|André Luiz Moraes|Bruna Salgado|Dirceu Falcão|Gael Pimentel|Sandra Meireles|Otília Barros|Wagner Sant'Anna|Isadora Franco|Milton Guerra|Larissa Cordeiro|Hélio Bittencourt|Manuela Serpa|Tânia Rezende|Eduardo Vidigal|Ivone Paixão|Enzo Caldas|Rosana Muniz|Felipe Arruda|Nair Quintela|Sofia Bragança|Leandro Tozzi|Viviane Couto|Raul Medina|Luna Peçanha|Adriana Sobral`.split('|');
+// (61) 90000-xxxx: faixa inventada, fácil de reconhecer.
+const PACIENTES = NOMES.map((nome, i) => ({ nome, telefone: `+5561900000${String(101 + i * 13).padStart(3, '0')}` }));
+
+/** Bloqueios que se repetem por dia da semana (0 = segunda). */
+const ROTINA: { dia: number; medico: string | null; de: string; ate: string; titulo: string; removivel: boolean }[] = [
+  { dia: 0, medico: 'ortopedia', de: '09:00', ate: '11:00', titulo: 'Cirurgia', removivel: false },
+  { dia: 1, medico: 'cardiologia', de: '15:00', ate: '16:00', titulo: 'Reunião clínica', removivel: false },
+  { dia: 2, medico: 'dermatologia', de: '16:30', ate: '18:00', titulo: 'Aula na residência', removivel: true },
+  { dia: 3, medico: 'pediatria', de: '15:00', ate: '16:00', titulo: 'Compromisso pessoal', removivel: true },
+  { dia: 4, medico: null, de: '17:00', ate: '18:00', titulo: 'Reunião da equipe', removivel: true },
+];
+const INTERVALO = 10;
+const HORA = 3_600_000;
+
+type Interna = Consulta & { /** Sorteio fixo da consulta. */ sorte: number };
+
+/** Número fixo entre 0 e 1 para um texto: a mesma data gera sempre a mesma agenda. */
+function sorteio(texto: string) {
+  let h = 2166136261;
+  for (let i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+const recusar = (codigo: string, mensagem: string, status: number): never => { throw new ErroDaApi(codigo, mensagem, status); };
+
+/** Guarda tudo na memória e segue as regras da API: dá para marcar, remarcar e bloquear de mentira. */
 export class DadosDeDemonstracao implements FonteDeDados {
+  private readonly dias = new Set<string>();
+  private readonly consultas = new Map<string, Interna>();
+  private readonly bloqueios = new Map<string, Bloqueio & { medicos: string[] }>();
+  private readonly nomes = new Map(PACIENTES.map((p) => [p.telefone, p.nome]));
+  private readonly pausas = new Map<string, number>();
+  private readonly agora: () => number;
+  private seq = 0;
+
+  constructor(agora: () => number = agoraDaDemonstracao) {
+    this.agora = agora;
+    [[20, 25], [36, 50], [15, 75]].forEach(([i, min]) => this.pausas.set(PACIENTES[i!]!.telefone, agora() + min! * 60_000));
+  }
+
   async clinica() {
     return structuredClone(CLINICA);
   }
+
+  async agenda(de: string, ate: string, medicoId?: string) {
+    if (medicoId) this.medico(medicoId);
+    this.gerar(de, ate);
+    const doMedico = (id: string) => !medicoId || id === medicoId;
+    const consultas = [...this.consultas.values()]
+      .filter((c) => dataDe(c.inicio) >= de && dataDe(c.inicio) <= ate && doMedico(c.medico_id) && c.status !== 'cancelada')
+      .sort((a, b) => a.inicio.localeCompare(b.inicio))
+      .map((c) => this.publicar(c));
+    const bloqueios = [...this.bloqueios.values()]
+      .filter((b) => dataDe(b.inicio) <= ate && b.fim > de)
+      .flatMap(({ medicos, ...b }) => medicos.filter(doMedico).map((m) => ({ ...b, medico_id: m })));
+    return { de, ate, consultas, bloqueios };
+  }
+
+  async horarios(data: string, medicoId: string) {
+    const m = this.medico(medicoId);
+    this.gerar(data, data);
+    const grade = this.grade(m, data);
+    const livres = grade.filter((h) => !this.ocupado(m.id, h));
+    const vazio = !expedienteNoDia(m, data) ? 'A clínica não atende nessa data.' : grade.length ? 'Não encontrei horários livres nessa data.' : 'Não há horários dentro das regras configuradas para essa data.';
+    return { data, horarios: livres.map((h) => ({ inicio: h.inicio, rotulo: this.rotulo(h.inicio) })), ...(livres.length ? {} : { motivo: vazio }) };
+  }
+
+  async marcar(c: NovaConsulta) {
+    const m = this.medico(c.medico_id);
+    const telefone = [...this.nomes.keys()].find((t) => mesmoTelefone(t, c.telefone)) ?? `+${c.telefone.replace(/\D/g, '')}`;
+    const nome = c.nome.trim() || this.nomes.get(telefone);
+    if (!nome) return recusar('paciente_sem_nome', 'Informe o nome do paciente.', 422);
+    const h = this.reservar(m, c.inicio);
+    this.nomes.set(telefone, nome);
+    const id = `demo-nova-${++this.seq}`;
+    this.consultas.set(id, { ...this.nova(id, m.id, telefone, h), marcada_em: this.iso(this.agora()) });
+    return { google_event_id: id, rotulo: this.rotulo(h.inicio) };
+  }
+
+  async remarcar(id: string, inicio: string) {
+    const c = this.ativa(id);
+    const h = this.reservar(this.medico(c.medico_id), inicio);
+    Object.assign(c, h, { status: 'remarcada', marcada_em: this.iso(this.agora()), confirmada_em: null, lembrete_enviado_em: null, presenca: null });
+    return { rotulo: this.rotulo(h.inicio) };
+  }
+  async cancelar(id: string) {
+    this.ativa(id).status = 'cancelada';
+  }
+  async confirmar(id: string) {
+    this.ativa(id).confirmada_em ??= this.iso(this.agora());
+  }
+  async registrarPresenca(id: string, presenca: Presenca | null) {
+    const c = this.ativa(id);
+    if (Date.parse(c.inicio) > this.agora()) recusar('consulta_futura', 'A consulta ainda não começou.', 422);
+    c.presenca = presenca;
+  }
+
+  async bloquear(b: NovoBloqueio) {
+    if (b.medico_id) this.medico(b.medico_id);
+    const meiaNoite = (d: string) => instanteNaClinica(d, '00:00', CLINICA.fuso);
+    const inicio = b.dia_inteiro ? meiaNoite(b.inicio) : b.inicio;
+    const fim = b.dia_inteiro ? meiaNoite(somarDias(b.fim, 1)) : b.fim;
+    if (Date.parse(fim) <= Date.parse(inicio)) recusar('parametros_invalidos', 'fim deve ser depois de inicio', 400);
+    this.gerar(dataDe(inicio), dataDe(fim));
+    const medicos = b.medico_id ? [b.medico_id] : CLINICA.medicos.map((m) => m.id);
+    const id = `demo-bloqueio-${++this.seq}`;
+    this.bloqueios.set(id, { id, medicos, medico_id: medicos[0]!, titulo: b.titulo, inicio, fim, dia_inteiro: b.dia_inteiro, da_clinica: !b.medico_id, removivel: true });
+    const dentro = [...this.consultas.values()].filter((c) => c.status !== 'cancelada' && medicos.includes(c.medico_id) && cruza(c, { inicio, fim }));
+    return { id, medicos_afetados: medicos, consultas_no_periodo: dentro.length };
+  }
+  async desbloquear(id: string) {
+    if (!this.bloqueios.get(id)?.removivel) recusar('bloqueio_nao_encontrado', 'Bloqueio não encontrado, ou criado fora do painel (remova no Google Agenda).', 404);
+    this.bloqueios.delete(id);
+  }
+
+  async conversas(f: FiltroDeConversas) {
+    const termo = semAcento(f.busca ?? '');
+    const digitos = termo.replace(/\D/g, '');
+    const itens = [...this.nomes].map(([telefone, nome], i) => {
+      const ate = this.pausas.get(telefone) ?? 0;
+      const pausada = ate > this.agora();
+      return {
+        telefone, nome, triagem_status: 'aprovada' as const, pausada, pausada_ate: pausada ? this.iso(ate) : null,
+        ultima_mensagem_em: this.iso(this.agora() - (i * 47 + 3) * 60_000), mensagens: 2 + (i % 7), proxima_consulta: null,
+      };
+    });
+    return {
+      itens: itens
+        .filter((c) => (!f.pausadas || c.pausada) && (!termo || semAcento(c.nome).includes(termo) || (!!digitos && c.telefone.includes(digitos))))
+        .slice(f.deslocamento ?? 0, (f.deslocamento ?? 0) + (f.limite ?? 50)),
+    };
+  }
+  async liberar(telefone: string) {
+    this.pausas.delete(telefone);
+  }
+  async pedidos() {
+    const criado = this.agora() - 13 * 24 * HORA;
+    return {
+      itens: [{
+        id: 1, telefone: PACIENTES[41]!.telefone, tipo: 'exclusao' as const, detalhe: 'Mudou de cidade e pediu para apagar os dados.',
+        criado_em: this.iso(criado), prazo: somarDias(naClinica(criado, CLINICA.fuso).data, 15), atendido_em: null, atendido_por: null, nota: null,
+      }],
+    };
+  }
+
+  // ---- Regras, iguais às da automação ----
+
+  private medico(id: string): Medico {
+    return CLINICA.medicos.find((m) => m.id === id) ?? recusar('medico_invalido', 'Médico não encontrado.', 422);
+  }
+  private ativa(id: string): Interna {
+    const c = this.consultas.get(id);
+    return c && c.status !== 'cancelada' ? c : recusar('consulta_nao_encontrada', 'Consulta ativa não encontrada.', 404);
+  }
+  private iso(t: number) {
+    const { data, minutos } = naClinica(t, CLINICA.fuso);
+    return instanteNaClinica(data, paraHora(minutos), CLINICA.fuso);
+  }
+  private rotulo = (iso: string) => `${diaPorExtenso(dataDe(iso))} às ${horaDe(iso)}`;
+
+  /** Todos os horários do dia, sem olhar o que já está marcado. */
+  private quadros(m: Medico, data: string) {
+    const e = expedienteNoDia(m, data);
+    if (!e) return [];
+    const blocos = e.almoco ? [[e.inicio, e.almoco.inicio], [e.almoco.fim, e.fim]] : [[e.inicio, e.fim]];
+    return blocos.flatMap(([de, ate]) => {
+      const r: { inicio: string; fim: string }[] = [];
+      for (let t = paraMinutos(de!); t + m.duracao_minutos <= paraMinutos(ate!); t += m.duracao_minutos + INTERVALO)
+        r.push({ inicio: instanteNaClinica(data, paraHora(t), CLINICA.fuso), fim: instanteNaClinica(data, paraHora(t + m.duracao_minutos), CLINICA.fuso) });
+      return r;
+    });
+  }
+  private grade(m: Medico, data: string) {
+    const minimo = this.agora() + CLINICA.antecedencia_minima_horas * HORA;
+    if (data > somarDias(naClinica(this.agora(), CLINICA.fuso).data, CLINICA.janela_agendamento_dias)) return [];
+    return this.quadros(m, data).filter((h) => Date.parse(h.inicio) >= minimo);
+  }
+  private ocupado(medicoId: string, h: { inicio: string; fim: string }) {
+    return (
+      [...this.consultas.values()].some((c) => c.medico_id === medicoId && c.status !== 'cancelada' && cruza(c, h)) ||
+      [...this.bloqueios.values()].some((b) => b.medicos.includes(medicoId) && cruza(b, h))
+    );
+  }
+  private reservar(m: Medico, inicio: string) {
+    this.gerar(dataDe(inicio), dataDe(inicio));
+    const h = this.grade(m, dataDe(inicio)).find((x) => Date.parse(x.inicio) === Date.parse(inicio));
+    if (!h) return recusar('horario_invalido', 'Horário fora da grade do médico ou antes da antecedência mínima.', 422);
+    if (this.ocupado(m.id, h)) return recusar('horario_ocupado', 'Esse horário está ocupado na agenda.', 409);
+    return h;
+  }
+
+  private nova(id: string, medico_id: string, telefone: string, h: { inicio: string; fim: string }): Interna {
+    return { google_event_id: id, ...h, status: 'agendada', medico_id, paciente: { telefone, nome: null }, confirmada_em: null, lembrete_enviado_em: null, marcada_em: h.inicio, presenca: null, sorte: 1 };
+  }
+  private publicar({ sorte: _, ...c }: Interna): Consulta {
+    void _;
+    return { ...c, paciente: { ...c.paciente, nome: this.nomes.get(c.paciente.telefone) ?? null } };
+  }
+
+  /** Preenche os dias pedidos que ainda não existem. Mais cheio perto de hoje, mais livre adiante. */
+  private gerar(de: string, ate: string) {
+    const agora = this.agora();
+    const hoje = naClinica(agora, CLINICA.fuso).data;
+    for (let data = de, n = 0; data <= ate && n < 100; data = somarDias(data, 1), n++) {
+      if (this.dias.has(data)) continue;
+      this.dias.add(data);
+      for (const r of ROTINA.filter((x) => x.dia === diaDaSemana(data))) {
+        const id = `demo-rotina-${data}-${r.dia}`;
+        const medicos = r.medico ? [r.medico] : CLINICA.medicos.map((m) => m.id);
+        this.bloqueios.set(id, {
+          id, medicos, medico_id: medicos[0]!, titulo: r.titulo, dia_inteiro: false, da_clinica: !r.medico, removivel: r.removivel,
+          inicio: instanteNaClinica(data, r.de, CLINICA.fuso), fim: instanteNaClinica(data, r.ate, CLINICA.fuso),
+        });
+      }
+      const distancia = Math.round((Date.parse(data) - Date.parse(hoje)) / (24 * HORA));
+      const ocupacao = distancia <= 7 ? 0.8 : Math.max(0.15, 0.75 - distancia * 0.02);
+      let paciente = Math.floor(sorteio(`inicio ${data}`) * PACIENTES.length);
+      for (const m of CLINICA.medicos) {
+        for (const h of this.quadros(m, data)) {
+          const id = `demo-${m.id}-${h.inicio.slice(0, 16)}`;
+          if (sorteio(`vaga ${id}`) > ocupacao || this.ocupado(m.id, h)) continue;
+          const c = this.nova(id, m.id, PACIENTES[paciente++ % PACIENTES.length]!.telefone, h);
+          const inicio = Date.parse(h.inicio);
+          const lembrete = inicio - CLINICA.lembretes.horas_antes * HORA;
+          c.sorte = sorteio(`estado ${id}`);
+          c.marcada_em = this.iso(Math.min(agora - 2 * HORA, inicio - (3 + Math.floor(c.sorte * 12)) * 24 * HORA));
+          if (sorteio(`remarcada ${id}`) < 0.12) c.status = 'remarcada';
+          if (lembrete <= agora) c.lembrete_enviado_em = this.iso(lembrete);
+          const confirmou = lembrete + (5 + Math.floor(c.sorte * 90)) * 60_000;
+          if (confirmou <= agora ? c.sorte < 0.74 : c.sorte < 0.18) c.confirmada_em = this.iso(Math.min(confirmou, agora - HORA));
+          // A última hora fica sem registro, para mostrar a equipe marcando a presença.
+          if (inicio < agora - HORA) c.presenca = sorteio(`presenca ${id}`) < 0.92 ? 'compareceu' : 'faltou';
+          this.consultas.set(id, c);
+        }
+      }
+    }
+  }
 }
+
+const cruza = (a: { inicio: string; fim: string }, b: { inicio: string; fim: string }) => Date.parse(a.inicio) < Date.parse(b.fim) && Date.parse(a.fim) > Date.parse(b.inicio);
+const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 export const EQUIPE_DEMO = [
   { nome: 'Renata Lima', email: 'renata@clinica-aurora.example', perfil: 'recepcao' },

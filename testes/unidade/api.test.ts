@@ -35,4 +35,21 @@ describe('cliente da API de gestão', () => {
       expect(await montar(r).api.clinica().catch((x) => x)).toMatchObject({ codigo: 'sem_conexao' });
     }
   });
+  it('monta a rota sem deixar o id mudar o caminho, e o log não leva o telefone', async () => {
+    const { api, f, logs } = montar(() => Response.json({ message: 'x' }, { status: 500 }));
+    await api.liberar('+5561999990142').catch(() => {});
+    expect(f.mock.calls[0]![0]).toBe('http://api/gestao/v1/conversas/%2B5561999990142/liberar');
+    expect(logs).toEqual(['API de gestão: POST /conversas/:telefone/liberar respondeu 500 (falha_na_api)']);
+    await api.cancelar('a/../b').catch(() => {});
+    expect(f.mock.calls[1]![0]).toBe('http://api/gestao/v1/consultas/a%2F..%2Fb/cancelar');
+    for (const id of ['', '.', '..']) await expect(api.cancelar(id)).rejects.toMatchObject({ codigo: 'parametros_invalidos' });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+  it('só manda na busca o que foi preenchido', async () => {
+    const { api, f } = montar(() => Response.json({}));
+    await api.agenda('2027-01-12', '2027-01-12');
+    await api.desbloquear('x', null);
+    await api.conversas({ busca: 'ana', pausadas: false, limite: 6 });
+    expect(f.mock.calls.map((x) => String(x[0]).split('/v1')[1])).toEqual(['/agenda?de=2027-01-12&ate=2027-01-12', '/bloqueios/x', '/conversas?busca=ana&limite=6']);
+  });
 });

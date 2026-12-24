@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff } from 'lucide-react';
 import { type ComponentProps, useId, useState } from 'react';
 import { cn } from '../cn';
 
@@ -15,7 +15,7 @@ export function Campo({ rotulo, ajuda, erro, className, type, ...p }: Props) {
   const senha = type === 'password';
   const nota = erro ?? ajuda;
   return (
-    <div className={cn('grid gap-1.5', className)}>
+    <div className={cn('grid grid-cols-1 content-start gap-1.5', className)}>
       <label htmlFor={id} className="text-corpo font-medium">{rotulo}</label>
       <div className="relative">
         <input
@@ -60,5 +60,18 @@ export function Opcoes({ rotulo, name, opcoes, inicial }: { rotulo: string; name
         </label>
       ))}
     </fieldset>
+  );
+}
+
+export function Selecao({ rotulo, className, children, ...p }: ComponentProps<'select'> & { rotulo: string }) {
+  const id = useId();
+  return (
+    <div className={cn('grid grid-cols-1 content-start gap-1.5', className)}>
+      <label htmlFor={id} className="text-corpo font-medium">{rotulo}</label>
+      <div className="relative">
+        <select id={id} className={cn(estilo, 'cursor-pointer appearance-none truncate pr-10')} {...p}>{children}</select>
+        <ChevronDown aria-hidden className="pointer-events-none absolute top-3.5 right-3 size-4 text-suave" />
+      </div>
+    </div>
   );
 }

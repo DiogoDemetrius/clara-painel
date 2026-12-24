@@ -1,13 +1,14 @@
 'use client';
 
-import { House, type LucideIcon, Users } from 'lucide-react';
+import { CalendarDays, House, type LucideIcon, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from './cn';
 
 /** As telas entram aqui conforme ficam prontas. */
 const ITENS: { href: string; texto: string; icone: LucideIcon; admin?: boolean }[] = [
-  { href: '/', texto: 'Início', icone: House },
+  { href: '/', texto: 'Resumo', icone: House },
+  { href: '/agenda', texto: 'Agenda', icone: CalendarDays },
   { href: '/equipe', texto: 'Equipe', icone: Users, admin: true },
 ];
 

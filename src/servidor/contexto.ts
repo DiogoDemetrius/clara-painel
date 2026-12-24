@@ -5,7 +5,7 @@ import type { Usuario } from '@/dominio/equipe';
 import { ambiente } from './ambiente';
 import { abrirBanco } from './banco';
 import { DadosDaApi } from './dados/api';
-import { DadosDeDemonstracao, EQUIPE_DEMO } from './dados/demo';
+import { agoraDaDemonstracao, DadosDeDemonstracao, EQUIPE_DEMO } from './dados/demo';
 import type { FonteDeDados } from './dados/fonte';
 import { Usuarios } from './usuarios';
 
@@ -32,6 +32,9 @@ export function dados(usuario: Pick<Usuario, 'email'>): FonteDeDados {
   if (a.MODO_DEMONSTRACAO) return (g.demo ??= new DadosDeDemonstracao());
   return new DadosDaApi({ url: a.GESTAO_URL, token: a.GESTAO_TOKEN, usuario: usuario.email });
 }
+
+/** O relógio das telas. A demonstração mora sempre numa manhã de dia útil, com a clínica cheia. */
+export const agora = () => (ambiente().MODO_DEMONSTRACAO ? agoraDaDemonstracao() : Date.now());
 
 /** GET /clinica muda pouco: fica um minuto na memória. Não tem dado de paciente. */
 export async function clinica(usuario: Pick<Usuario, 'email'>): Promise<Clinica> {

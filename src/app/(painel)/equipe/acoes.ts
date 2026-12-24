@@ -2,11 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import type { Perfil } from '@/dominio/equipe';
+import type { Resultado } from '@/dominio/resultado';
 import { usuarios } from '@/servidor/contexto';
 import { exigirAdmin } from '@/servidor/sessao';
 import { ErroDeUso, type Usuarios } from '@/servidor/usuarios';
-
-export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; erro: string };
 
 async function comoAdmin<T extends object>(fn: (u: Usuarios, meuId: number) => Promise<T> | T): Promise<Resultado<T>> {
   const eu = await exigirAdmin();

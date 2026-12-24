@@ -1,0 +1,153 @@
+'use client';
+
+import { ArrowLeft, Check, Copy, UserCheck, UserX } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
+import { toast } from 'sonner';
+import { cancelarConsulta, confirmarConsulta, registrarPresenca, remarcarConsulta } from '@/app/(painel)/agenda/acoes';
+import { type Consulta, dataDe, diaPorExtenso, estadoDaConsulta, horaDe, jaComecou, naClinica, nomeDoPaciente, quandoCurto, textoDoLembrete } from '@/dominio/agenda';
+import { type Clinica, nomeDoMedico } from '@/dominio/clinica';
+import { mostrarTelefone } from '@/dominio/telefone';
+import { Recado } from '../ui/basicos';
+import { Botao } from '../ui/botao';
+import { Dialogo } from '../ui/dialogo';
+import { Painel } from '../ui/painel';
+import { useAcao } from '../usar-acao';
+import { coresDe, EstadoDaConsulta, Ponto } from './estado';
+import { EscolherHorario, primeiraData, useHorarios } from './horarios';
+
+export const AVISE = 'Avise o paciente pelo celular da clínica.';
+type Props = { consulta: Consulta; clinica: Clinica; agora: number; aoFechar: () => void; aoVer: (data: string) => void };
+
+export function DetalheDaConsulta(p: Props) {
+  const [remarcando, setRemarcando] = useState(false);
+  return remarcando ? <Remarcar {...p} aoVoltar={() => setRemarcando(false)} /> : <Resumo {...p} aoRemarcar={() => setRemarcando(true)} />;
+}
+
+const Linha = ({ termo, children }: { termo: string; children: ReactNode }) => (
+  <div className="flex gap-4"><dt className="w-24 shrink-0 text-suave">{termo}</dt><dd className="min-w-0 flex-1">{children}</dd></div>
+);
+
+function Resumo({ consulta: c, clinica, agora, aoFechar, aoRemarcar }: Props & { aoRemarcar: () => void }) {
+  const [cancelando, setCancelando] = useState(false);
+  const { ocupado, executar } = useAcao();
+  const medico = clinica.medicos.find((m) => m.id === c.medico_id);
+  const estado = estadoDaConsulta(c, agora);
+  const comecou = jaComecou(c, agora);
+  const hoje = naClinica(agora, clinica.fuso).data;
+  const telefone = mostrarTelefone(c.paciente.telefone);
+  const nome = nomeDoPaciente(c.paciente);
+  const marcarPresenca = (v: 'compareceu' | 'faltou') => executar(() => registrarPresenca(c.google_event_id, estado === v ? null : v), () => {});
+
+  return (
+    <>
+      <Painel
+        aberto
+        aoFechar={aoFechar}
+        titulo={nome}
+        subtitulo={
+          <button
+            type="button"
+            onClick={() => navigator.clipboard.writeText(telefone).then(() => toast.success('Telefone copiado'), () => toast.error('Não deu para copiar.'))}
+            className="-ml-1 inline-flex items-center gap-1.5 rounded-p px-1 py-0.5 hover:bg-rebaixo hover:text-tinta"
+          >
+            {telefone}<Copy className="size-3.5" aria-label="Copiar telefone" />
+          </button>
+        }
+        rodape={
+          <div className="grid gap-2">
+            {comecou ? (
+              <div role="group" aria-label="Presença" className="grid grid-cols-2 gap-2">
+                <Botao tamanho="grande" tipo={estado === 'compareceu' ? 'principal' : 'neutro'} aria-pressed={estado === 'compareceu'} disabled={ocupado} onClick={() => marcarPresenca('compareceu')}><UserCheck aria-hidden />Compareceu</Botao>
+                <Botao tamanho="grande" tipo={estado === 'faltou' ? 'perigo' : 'neutro'} aria-pressed={estado === 'faltou'} disabled={ocupado} onClick={() => marcarPresenca('faltou')}><UserX aria-hidden />Faltou</Botao>
+              </div>
+            ) : (
+              !c.confirmada_em && (
+                <Botao tipo="principal" tamanho="grande" ocupado={ocupado} onClick={() => executar(() => confirmarConsulta(c.google_event_id), () => toast.success(`Presença de ${nome} confirmada`))}>
+                  <Check aria-hidden />Confirmar presença
+                </Botao>
+              )
+            )}
+            {medico && estado !== 'compareceu' && (
+              <div className="grid grid-cols-2 gap-2">
+                <Botao tamanho="grande" onClick={aoRemarcar} className={comecou ? 'col-span-2' : ''}>Remarcar</Botao>
+                {!comecou && <Botao tamanho="grande" onClick={() => setCancelando(true)}>Cancelar consulta</Botao>}
+              </div>
+            )}
+          </div>
+        }
+      >
+        <EstadoDaConsulta estado={estado} className="mb-5 font-medium" />
+        <dl className="grid gap-3.5">
+          <Linha termo="Quando"><span className="block first-letter:uppercase">{diaPorExtenso(dataDe(c.inicio))}</span>{horaDe(c.inicio)} às {horaDe(c.fim)}</Linha>
+          <Linha termo="Médico">
+            {medico ? <span className="flex items-baseline gap-2" style={coresDe(clinica.medicos, medico.id)}><Ponto /><span>{nomeDoMedico(medico)}{medico.nome.trim() && <span className="block text-suave">{medico.especialidade}</span>}</span></span> : 'Fora da configuração da clínica'}
+          </Linha>
+          <Linha termo="Confirmação">{c.confirmada_em ? `Confirmou ${quandoCurto(c.confirmada_em, hoje)}` : 'Ainda não confirmou'}</Linha>
+          <Linha termo="Lembrete">{textoDoLembrete(c, clinica, agora)}</Linha>
+          <Linha termo={c.status === 'remarcada' ? 'Remarcada' : 'Marcada'}><span className="first-letter:uppercase inline-block">{quandoCurto(c.marcada_em, hoje)}</span></Linha>
+        </dl>
+      </Painel>
+      <Dialogo aberto={cancelando} aoMudar={setCancelando} titulo="Cancelar esta consulta?" descricao={`${nome}, ${diaPorExtenso(dataDe(c.inicio))} às ${horaDe(c.inicio)}. O horário volta a ficar livre e o paciente não é avisado: isso é com você.`}>
+        <div className="flex justify-end gap-2 max-md:grid max-md:grid-cols-2">
+          <Botao onClick={() => setCancelando(false)}>Voltar</Botao>
+          <Botao tipo="perigo" ocupado={ocupado} onClick={() => executar(() => cancelarConsulta(c.google_event_id), () => { toast.success('Consulta cancelada', { description: AVISE }); aoFechar(); }, (f) => { setCancelando(false); toast.error(f.erro); })}>Cancelar consulta</Botao>
+        </div>
+      </Dialogo>
+    </>
+  );
+}
+
+/** O que dizer depois de remarcar, igual no painel e no arrastar. */
+export function avisarRemarcada(nome: string, inicio: string, aoVer: (data: string) => void) {
+  const dia = dataDe(inicio);
+  toast.success(`${nome}: ${diaPorExtenso(dia)} às ${horaDe(inicio)}`, { description: AVISE, action: { label: 'Ver', onClick: () => aoVer(dia) } });
+}
+
+function Remarcar({ consulta: c, clinica, agora, aoFechar, aoVer, aoVoltar }: Props & { aoVoltar: () => void }) {
+  const medico = clinica.medicos.find((m) => m.id === c.medico_id)!;
+  const [data, setData] = useState(() => primeiraData(medico, clinica, agora, dataDe(c.inicio)));
+  const [inicio, setInicio] = useState<string>();
+  const [erro, setErro] = useState<string>();
+  const { ocupado, executar } = useAcao();
+  const livres = useHorarios(medico.id, data);
+  const escolhido = livres.horarios.find((h) => h.inicio === inicio)?.inicio;
+  const nome = nomeDoPaciente(c.paciente);
+  return (
+    <Painel
+      aberto
+      aoFechar={aoFechar}
+      titulo={`Remarcar ${nome}`}
+      subtitulo={`Está em ${diaPorExtenso(dataDe(c.inicio))} às ${horaDe(c.inicio)}, com ${nomeDoMedico(medico)}`}
+      rodape={
+        <div className="grid gap-3">
+          {erro && <Recado>{erro}</Recado>}
+          <div className="flex gap-2">
+            <Botao tamanho="grande" onClick={aoVoltar}><ArrowLeft aria-hidden />Voltar</Botao>
+            <Botao
+              tipo="principal"
+              tamanho="grande"
+              className="flex-1"
+              disabled={!escolhido}
+              ocupado={ocupado}
+              onClick={() => executar(
+                () => remarcarConsulta(c.google_event_id, escolhido!),
+                () => { avisarRemarcada(nome, escolhido!, aoVer); aoFechar(); },
+                (f) => {
+                  if (f.codigo === 'horario_ocupado' || f.codigo === 'horario_invalido') {
+                    setInicio(undefined);
+                    livres.recarregar();
+                    setErro('Alguém acabou de pegar esse horário. Atualizei a lista: escolha outro.');
+                  } else setErro(f.erro);
+                },
+              )}
+            >
+              {escolhido ? `Remarcar para ${horaDe(escolhido)}` : 'Escolha um horário'}
+            </Botao>
+          </div>
+        </div>
+      }
+    >
+      <EscolherHorario clinica={clinica} medico={medico} agora={agora} data={data} aoMudarData={(d) => { setData(d); setInicio(undefined); setErro(undefined); }} livres={livres} escolhido={escolhido} aoEscolher={(i) => { setInicio(i); setErro(undefined); }} />
+    </Painel>
+  );
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { Copy, Ellipsis, KeyRound, Plus, ShieldCheck, UserRound, UserRoundCheck, UserRoundX } from 'lucide-react';
-import { type FormEvent, useState, useTransition } from 'react';
+import { type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '@/componentes/cn';
 import { Avatar, Cabecalho, Etiqueta, Recado } from '@/componentes/ui/basicos';
@@ -9,36 +9,26 @@ import { Botao } from '@/componentes/ui/botao';
 import { Campo, Opcoes } from '@/componentes/ui/campo';
 import { Dialogo } from '@/componentes/ui/dialogo';
 import { Menu, MenuConteudo, MenuGatilho, MenuItem, MenuLinha } from '@/componentes/ui/menu';
+import { useAcao } from '@/componentes/usar-acao';
 import { PERFIS, type Usuario } from '@/dominio/equipe';
-import { convidar, gerarNovaSenha, mudarAcesso, mudarPerfil, type Resultado } from './acoes';
+import { convidar, gerarNovaSenha, mudarAcesso, mudarPerfil } from './acoes';
 
 type Janela = { tipo: 'nova' } | { tipo: 'senha'; nome: string; senha: string } | { tipo: 'confirmar'; pessoa: Usuario; acao: 'senha' | 'desativar' } | null;
-const FALHA = 'Não deu certo. Confira a conexão e tente de novo.';
 
 export function Equipe({ pessoas, meuId }: { pessoas: Usuario[]; meuId: number }) {
   const [janela, setJanela] = useState<Janela>(null);
   const [erro, setErro] = useState<string>();
-  const [ocupado, iniciar] = useTransition();
+  const { ocupado, executar } = useAcao();
+  const mostrarErro = (f: { erro: string }) => setErro(f.erro);
   const abrir = (j: Janela) => { setErro(undefined); setJanela(j); };
 
-  function executar<T>(acao: () => Promise<Resultado<T>>, depois: (r: { ok: true } & T) => void, aoFalhar: (m: string) => void = toast.error) {
-    iniciar(async () => {
-      try {
-        const r = await acao();
-        if (r.ok) depois(r);
-        else aoFalhar(r.erro);
-      } catch {
-        aoFalhar(FALHA);
-      }
-    });
-  }
   const avisar = (texto: string) => () => { setJanela(null); toast.success(texto); };
 
   function criar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setErro(undefined);
-    executar(() => convidar(f), (r) => setJanela({ tipo: 'senha', nome: r.nome, senha: r.senha }), setErro);
+    executar(() => convidar(f), (r) => setJanela({ tipo: 'senha', nome: r.nome, senha: r.senha }), mostrarErro);
   }
 
   return (
@@ -135,9 +125,9 @@ export function Equipe({ pessoas, meuId }: { pessoas: Usuario[]; meuId: number }
             <div className="flex justify-end gap-2 max-md:grid max-md:grid-cols-2">
               <Botao onClick={() => setJanela(null)}>Voltar</Botao>
               {janela.acao === 'senha' ? (
-                <Botao tipo="principal" ocupado={ocupado} onClick={() => executar(() => gerarNovaSenha(janela.pessoa.id), (r) => setJanela({ tipo: 'senha', nome: janela.pessoa.nome, senha: r.senha }), setErro)}>Gerar senha</Botao>
+                <Botao tipo="principal" ocupado={ocupado} onClick={() => executar(() => gerarNovaSenha(janela.pessoa.id), (r) => setJanela({ tipo: 'senha', nome: janela.pessoa.nome, senha: r.senha }), mostrarErro)}>Gerar senha</Botao>
               ) : (
-                <Botao tipo="perigo" ocupado={ocupado} onClick={() => executar(() => mudarAcesso(janela.pessoa.id, false), avisar(`${janela.pessoa.nome} não tem mais acesso.`), setErro)}>Tirar acesso</Botao>
+                <Botao tipo="perigo" ocupado={ocupado} onClick={() => executar(() => mudarAcesso(janela.pessoa.id, false), avisar(`${janela.pessoa.nome} não tem mais acesso.`), mostrarErro)}>Tirar acesso</Botao>
               )}
             </div>
           </div>

@@ -1,15 +1,26 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { DEMO, REAL } from '../../playwright.config';
+import { abrirDemo } from './apoio';
 
 /** Captura cada tela em capturas/ e confere acessibilidade AA e rolagem lateral. */
 const TAMANHOS = { computador: { width: 1440, height: 900 }, tablet: { width: 834, height: 1112 }, celular: { width: 390, height: 844 } };
 const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown> }[] = [
-  { nome: 'inicio', rota: '/' },
+  { nome: 'resumo', rota: '/' },
+  { nome: 'agenda-dia', rota: '/agenda' },
+  { nome: 'agenda-semana', rota: '/agenda?visao=semana' },
+  { nome: 'agenda-consulta', rota: '/agenda', abrir: (p) => primeira(p, /Aguardando confirmação/).click() },
+  { nome: 'agenda-remarcar', rota: '/agenda', abrir: async (p) => { await primeira(p, /Confirmada/).click(); await p.getByRole('button', { name: 'Remarcar' }).click(); await horarios(p); } },
+  { nome: 'agenda-nova', rota: '/agenda', abrir: async (p) => { await p.getByRole('button', { name: 'Nova consulta' }).click(); await horarios(p); await p.getByLabel('Nome do paciente').pressSequentially('mar'); await p.getByRole('option').first().waitFor(); } },
+  { nome: 'agenda-bloquear', rota: '/agenda', abrir: (p) => p.getByRole('button', { name: 'Bloquear horário' }).click() },
   { nome: 'equipe', rota: '/equipe' },
   { nome: 'equipe-nova', rota: '/equipe', abrir: (p) => p.getByRole('button', { name: 'Nova pessoa' }).click() },
   { nome: 'conta', rota: '/', abrir: (p) => p.getByRole('button', { name: /^Conta de/ }).click() },
 ];
+
+/** A consulta visível na grade (computador) ou na lista (celular). */
+const primeira = (p: Page, estado: RegExp) => p.locator('main').getByRole('button', { name: estado }).last();
+const horarios = (p: Page) => p.getByRole('dialog').getByRole('button', { name: /^\d\d:\d\d$/ }).first().waitFor();
 
 async function conferir(page: Page, arquivo: string) {
   await page.evaluate(() => document.fonts.ready);
@@ -17,6 +28,12 @@ async function conferir(page: Page, arquivo: string) {
   await page.screenshot({ path: `capturas/${arquivo}.png` });
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra, 'rolagem lateral').toBeLessThanOrEqual(0);
+  // Botões do topo da agenda numa linha só, e a legenda sempre à vista no computador.
+  if (arquivo.startsWith('agenda-dia')) {
+    const topos = await page.locator('main header button:visible').evaluateAll((b) => b.map((x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; }));
+    expect(Math.max(...topos) - Math.min(...topos), 'topo em uma linha').toBeLessThan(6);
+    if (!arquivo.includes('celular')) await expect(page.getByText('Remarcada, aguardando')).toBeInViewport();
+  }
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
 }
@@ -31,16 +48,12 @@ for (const [tamanho, viewport] of Object.entries(TAMANHOS)) {
         await page.goto(`${DEMO}/entrar`);
         await conferir(page, `entrar-demo-${tamanho}-${tema}`);
       });
-      test('painel', async ({ page }) => {
-        await page.goto(`${DEMO}/entrar`);
-        await page.getByRole('button', { name: 'Entrar como administrador' }).click();
-        await page.waitForURL(`${DEMO}/`);
-        for (const t of TELAS) {
-          await page.goto(DEMO + t.rota);
+      for (const t of TELAS)
+        test(t.nome, async ({ page }) => {
+          await abrirDemo(page, t.rota);
           await t.abrir?.(page);
           await conferir(page, `${t.nome}-${tamanho}-${tema}`);
-        }
-      });
+        });
     });
   }
 }

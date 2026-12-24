@@ -1,6 +1,25 @@
+import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
+import type { Conversa, Pedido } from '@/dominio/conversas';
+
+export type NovaConsulta = { telefone: string; nome: string; medico_id: string; inicio: string };
+export type NovoBloqueio = { titulo: string; medico_id: string | null; dia_inteiro: boolean; inicio: string; fim: string };
+export type BloqueioCriado = { id: string; medicos_afetados: string[]; consultas_no_periodo: number };
+export type FiltroDeConversas = { busca?: string; pausadas?: boolean; limite?: number; deslocamento?: number };
 
 /** O que as telas podem pedir. Há duas versões: a API de gestão e a demonstração. */
 export interface FonteDeDados {
   clinica(): Promise<Clinica>;
+  agenda(de: string, ate: string, medicoId?: string): Promise<Agenda>;
+  horarios(data: string, medicoId: string): Promise<HorariosLivres>;
+  marcar(c: NovaConsulta): Promise<{ google_event_id: string; rotulo: string }>;
+  remarcar(id: string, inicio: string): Promise<{ rotulo: string }>;
+  cancelar(id: string): Promise<unknown>;
+  confirmar(id: string): Promise<unknown>;
+  registrarPresenca(id: string, presenca: Presenca | null): Promise<unknown>;
+  bloquear(b: NovoBloqueio): Promise<BloqueioCriado>;
+  desbloquear(id: string, medicoId: string | null): Promise<unknown>;
+  conversas(f: FiltroDeConversas): Promise<{ itens: Conversa[] }>;
+  liberar(telefone: string): Promise<unknown>;
+  pedidos(): Promise<{ itens: Pedido[] }>;
 }

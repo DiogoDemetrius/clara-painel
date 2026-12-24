@@ -54,11 +54,13 @@
 
   --animate-surgir: surgir 160ms cubic-bezier(0.2, 0, 0, 1);
   --animate-subir: subir 220ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-deslizar: deslizar 200ms cubic-bezier(0.2, 0, 0, 1);
   --animate-pulsar: pulsar 1.6s ease-in-out infinite;
 }
 
 @keyframes surgir { from { opacity: 0; scale: 0.98; } }
 @keyframes subir { from { opacity: 0; translate: 0 24px; } }
+@keyframes deslizar { from { opacity: 0; translate: 24px 0; } }
 @keyframes pulsar { 50% { opacity: 0.5; } }
 
 @layer base {
@@ -75,6 +77,11 @@
   button:not(:disabled), [role="menuitem"], [role="menuitemradio"], label[for] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--acao); outline-offset: 2px; }
   ::selection { background: var(--acao-suave); }
+}
+
+/* Bloqueio: textura discreta, nunca uma cor cheia. */
+@utility textura {
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--linha) 6px 7px);
 }
 
 @media (prefers-reduced-motion: reduce) {
