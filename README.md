@@ -12,7 +12,16 @@ npm ci
 npm run demo      # http://localhost:3020
 ```
 
-Usa uma clínica inventada, não chama a API e não grava nada. Para demonstrar em produção, use `MODO_DEMONSTRACAO=true` no `.env`.
+Usa uma clínica inventada, não chama a API e não grava nada em disco. Cada visitante mexe só na própria cópia, que se renova a cada dia. Para voltar ao começo, use "Recomeçar demonstração", no menu da conta.
+
+Para deixar a demonstração num servidor, sem automação nem `.env`:
+
+```bash
+docker build -t clara-painel:0.1.0 .
+docker run -d --name clara-demo --restart unless-stopped --init -p 127.0.0.1:3021:3000 -e MODO_DEMONSTRACAO=true clara-painel:0.1.0
+```
+
+Depois, ponha HTTPS na frente, como na instalação de uma clínica.
 
 ## Rodar com a automação, fora do Docker
 
@@ -54,6 +63,15 @@ docker compose exec painel node scripts/usuario.ts "Ana Souza" ana@clinica.com
 3. Ponha HTTPS na frente (Caddy, Nginx ou outro) apontando para `127.0.0.1:3020`. Sem HTTPS, o login não funciona fora do próprio servidor. O proxy precisa repassar `Host` e acrescentar o endereço do cliente em `X-Forwarded-For`; o Caddy já faz os dois.
 
 Médicos, horários e durações vêm da automação: não há nada disso para configurar aqui.
+
+### Atualizar e copiar o banco
+
+```bash
+git pull && docker compose up -d --build --wait
+
+# Cópia da equipe. Pare antes, para o arquivo sair inteiro, e guarde fora do servidor.
+docker compose stop && docker compose cp painel:/app/dados ../copia-do-painel; docker compose start
+```
 
 ## Dados e segurança
 

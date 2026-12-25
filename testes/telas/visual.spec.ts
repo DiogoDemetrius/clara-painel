@@ -72,6 +72,7 @@ for (const [tamanho, viewport] of Object.entries(TAMANHOS)) {
       for (const t of TELAS)
         test(t.nome, async ({ page }) => {
           await abrirDemo(page, t.rota);
+          if (t.abrir) await page.waitForLoadState('networkidle'); // a agenda ainda rola até a hora atual
           await t.abrir?.(page);
           await conferir(page, `${t.nome}-${tamanho}-${tema}`);
         });

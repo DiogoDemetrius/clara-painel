@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { Resultado } from '@/dominio/resultado';
 import { normalizarTelefone } from '@/dominio/telefone';
-import { dados } from './contexto';
+import { dados, type Quem } from './contexto';
 import { ErroDaApi } from './dados/erros';
 import type { FonteDeDados } from './dados/fonte';
 import { exigirSessao } from './sessao';
@@ -15,7 +15,7 @@ export function lerTelefone(v: unknown) {
 }
 
 /** Confere o login, traduz o erro da API e, se algo mudou, atualiza as telas. */
-export async function comSessao<T extends object>(muda: boolean, fn: (d: FonteDeDados, u: { email: string }) => Promise<T>): Promise<Resultado<T>> {
+export async function comSessao<T extends object>(muda: boolean, fn: (d: FonteDeDados, u: Quem) => Promise<T>): Promise<Resultado<T>> {
   const u = await exigirSessao();
   try {
     const r = await fn(dados(u), u);

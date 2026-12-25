@@ -379,7 +379,7 @@ export class DadosDeDemonstracao implements FonteDeDados {
           if (sorteio(`remarcada ${id}`) < 0.12) c.status = 'remarcada';
           if (lembrete <= agora) c.lembrete_enviado_em = this.iso(lembrete);
           const confirmou = lembrete + (5 + Math.floor(c.sorte * 90)) * 60_000;
-          if (confirmou <= agora ? c.sorte < 0.74 : c.sorte < 0.18) c.confirmada_em = this.iso(Math.min(confirmou, agora - HORA));
+          if (confirmou <= agora ? c.sorte < 0.74 : c.sorte < 0.5) c.confirmada_em = this.iso(Math.min(confirmou, agora - HORA));
           // A última hora fica sem registro, para mostrar a equipe marcando a presença.
           if (inicio < agora - HORA) c.presenca = sorteio(`presenca ${id}`) < 0.92 ? 'compareceu' : 'faltou';
           this.consultas.set(id, c);

@@ -35,6 +35,8 @@ export default async function Raiz({ children }: { children: ReactNode }) {
         {children}
         <Toaster
           position="top-center"
+          // No celular, abaixo do cabeçalho: em cima, cobriria os botões da conversa.
+          mobileOffset={{ top: '8.25rem' }}
           containerAriaLabel="Notificações"
           toastOptions={{
             unstyled: true,

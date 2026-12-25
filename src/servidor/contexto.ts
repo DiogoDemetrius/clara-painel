@@ -1,50 +1,43 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
+import { cookies } from 'next/headers';
+import { naClinica } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
 import type { Usuario } from '@/dominio/equipe';
 import { ambiente } from './ambiente';
 import { abrirBanco } from './banco';
 import { DadosDaApi } from './dados/api';
-import { agoraDaDemonstracao, DadosDeDemonstracao, EQUIPE_DEMO } from './dados/demo';
+import { agoraDaDemonstracao, DadosDeDemonstracao } from './dados/demo';
 import { anotando } from './dados/demo-registros';
 import type { FonteDeDados } from './dados/fonte';
 import { criarReferencias, type Referencias } from './referencia';
+import { Salas } from './salas';
 import { Usuarios } from './usuarios';
 
-type Guardado = { usuarios?: Promise<Usuarios>; demo?: DadosDeDemonstracao; codigoDaDemo?: string; referencias?: Referencias; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
+type Guardado = { usuarios?: Usuarios; salas?: Salas; referencias?: Referencias; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
 // Um só por processo, mesmo com o Next carregando este módulo mais de uma vez.
 const global = globalThis as typeof globalThis & { __painel?: Guardado };
 const g = (global.__painel ??= {});
 
-/** Na demonstração, o banco vive na memória: não toca no arquivo da clínica e some ao reiniciar. */
-export function usuarios() {
-  return (g.usuarios ??= (async () => {
-    if (!ambiente().MODO_DEMONSTRACAO) return new Usuarios(abrirBanco(ambiente().BANCO_ARQUIVO));
-    const u = new Usuarios(abrirBanco(':memory:'));
-    for (const p of EQUIPE_DEMO) await u.criar({ ...p, senha: randomBytes(24).toString('hex'), trocarSenha: false });
-    return u;
-  })().catch((e) => {
-    g.usuarios = undefined;
-    throw e;
-  }));
+export const COOKIE_DA_SALA = 'sala';
+export const salas = () => (g.salas ??= new Salas());
+
+/** Na demonstração, a equipe também é de cada visitante e não toca no arquivo da clínica. */
+export async function usuarios(): Promise<Usuarios> {
+  if (ambiente().MODO_DEMONSTRACAO) return salas().usuarios((await cookies()).get(COOKIE_DA_SALA)?.value) ?? new Usuarios(abrirBanco(':memory:'));
+  return (g.usuarios ??= new Usuarios(abrirBanco(ambiente().BANCO_ARQUIVO)));
 }
 
 /**
- * Em desenvolvimento o código muda com o servidor aberto, e a instância guardada ficaria sem os métodos novos.
+ * Muda a cada dia. Em desenvolvimento, muda também com o código: a instância guardada ficaria sem os métodos novos.
  * Compara o texto da classe, e não `instanceof`, porque o Next pode carregar mais de uma cópia dela.
  */
-function demonstracao() {
-  if (process.env.NODE_ENV === 'development') {
-    const codigo = String(DadosDeDemonstracao);
-    if (g.codigoDaDemo !== codigo) g.demo = undefined;
-    g.codigoDaDemo = codigo;
-  }
-  return (g.demo ??= new DadosDeDemonstracao());
-}
+const versaoDaDemo = () => naClinica(agoraDaDemonstracao(), 'America/Sao_Paulo').data + (process.env.NODE_ENV === 'development' ? String(DadosDeDemonstracao) : '');
 
-export function dados(usuario: Pick<Usuario, 'email'>): FonteDeDados {
+export type Quem = Pick<Usuario, 'email' | 'sala'>;
+export function dados(usuario: Quem): FonteDeDados {
   const a = ambiente();
-  if (a.MODO_DEMONSTRACAO) return anotando(demonstracao(), usuario.email);
+  if (a.MODO_DEMONSTRACAO) return anotando(salas().dados(usuario.sala, versaoDaDemo()), usuario.email);
   return new DadosDaApi({ url: a.GESTAO_URL, token: a.GESTAO_TOKEN, usuario: usuario.email });
 }
 
@@ -55,7 +48,7 @@ export const referencias = () => (g.referencias ??= criarReferencias(randomBytes
 export const agora = () => (ambiente().MODO_DEMONSTRACAO ? agoraDaDemonstracao() : Date.now());
 
 /** GET /clinica muda pouco: fica um minuto na memória. Não tem dado de paciente. */
-export async function clinica(usuario: Pick<Usuario, 'email'>): Promise<Clinica> {
+export async function clinica(usuario: Quem): Promise<Clinica> {
   if (g.clinica && g.clinica.ate > Date.now()) return g.clinica.valor;
   const valor = await dados(usuario).clinica();
   g.clinica = { valor, ate: Date.now() + 60_000 };

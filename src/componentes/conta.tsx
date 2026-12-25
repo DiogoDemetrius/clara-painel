@@ -1,9 +1,9 @@
 'use client';
 
-import { ChevronsUpDown, KeyRound, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+import { ChevronsUpDown, KeyRound, LogOut, Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import { sair } from '@/app/entrar/acoes';
+import { recomecarDemonstracao, sair } from '@/app/entrar/acoes';
 import { PERFIS, type Perfil } from '@/dominio/equipe';
 import { cn } from './cn';
 import { Avatar } from './ui/basicos';
@@ -57,6 +57,7 @@ export function Conta({ nome, email, perfil, temaInicial, demo, compacta }: Prop
           ))}
         </MenuGrupo>
         <MenuLinha />
+        {demo && <MenuItem onSelect={() => iniciar(() => recomecarDemonstracao())}><RotateCcw aria-hidden />Recomeçar demonstração</MenuItem>}
         {!demo && <MenuItem asChild><Link href="/trocar-senha"><KeyRound aria-hidden />Trocar senha</Link></MenuItem>}
         <MenuItem onSelect={() => iniciar(() => sair())}><LogOut aria-hidden />Sair</MenuItem>
       </MenuConteudo>

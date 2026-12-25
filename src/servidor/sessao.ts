@@ -2,7 +2,9 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import { usuarios } from './contexto';
+import type { Perfil } from '@/dominio/equipe';
+import { ambiente } from './ambiente';
+import { COOKIE_DA_SALA, salas, usuarios } from './contexto';
 import { DURACAO_SESSAO } from './usuarios';
 
 const producao = process.env.NODE_ENV === 'production';
@@ -13,7 +15,8 @@ const token = async () => (await cookies()).get(COOKIE)?.value;
 
 export const sessaoAtual = cache(async () => {
   const t = await token();
-  return t ? (await usuarios()).daSessao(t) : undefined;
+  const u = t ? (await usuarios()).daSessao(t) : undefined;
+  return u && ambiente().MODO_DEMONSTRACAO ? { ...u, sala: (await cookies()).get(COOKIE_DA_SALA)?.value } : u;
 });
 
 /** Toda página e toda ação do painel começa por aqui (ou por exigirAdmin). */
@@ -38,6 +41,22 @@ export async function encerrarSessao() {
   const t = await token();
   if (t) (await usuarios()).encerrar(t);
   (await cookies()).delete({ name: COOKIE, path: '/', secure: producao });
+}
+
+/** Reaproveita a sala de quem só está trocando de perfil. */
+export async function entrarNaSala(perfil: Perfil) {
+  const jar = await cookies();
+  const atual = jar.get(COOKIE_DA_SALA)?.value;
+  const disponivel = (id: string | undefined) => salas().usuarios(id)?.listar().find((p) => p.perfil === perfil && p.ativo);
+  const id = atual && disponivel(atual) ? atual : salas().abrir();
+  jar.set(COOKIE_DA_SALA, id, { httpOnly: true, secure: producao, sameSite: 'lax', path: '/', maxAge: DURACAO_SESSAO / 1000 });
+  await gravarSessao(salas().usuarios(id)!.abrirSessao(disponivel(id)!.id));
+}
+export async function fecharSala() {
+  const jar = await cookies();
+  const id = jar.get(COOKIE_DA_SALA)?.value;
+  if (id) salas().fechar(id);
+  jar.delete({ name: COOKIE_DA_SALA, path: '/', secure: producao });
 }
 
 /** Endereço visto pelo proxy mais próximo: o último da lista é o único que o cliente não inventa. */

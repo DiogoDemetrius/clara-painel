@@ -174,3 +174,18 @@ test.describe('celular', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(titulo!);
   });
 });
+
+test('se a agenda rola no meio do clique numa consulta, não abre uma consulta nova', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await abrirDemo(page, '/agenda');
+  await page.waitForLoadState('networkidle');
+  const consulta = page.locator('main').getByRole('button', { name: /Confirmada/ }).last();
+  await consulta.scrollIntoViewIfNeeded();
+  await consulta.hover();
+  await page.mouse.down();
+  const rolou = await consulta.evaluate((e) => { let p = e.parentElement!; while (!/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement!; const antes = p.scrollTop; p.scrollTop = 0; return antes; });
+  expect(rolou).toBeGreaterThan(20);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect(page.getByRole('dialog', { name: 'Nova consulta' })).toHaveCount(0);
+});

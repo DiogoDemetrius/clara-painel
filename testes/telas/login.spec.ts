@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { DEMO, REAL } from '../../playwright.config';
 import { criarAdmin, criarSenha, entrar } from './apoio';
 
@@ -85,4 +85,30 @@ test('o tema escolhido vale depois de recarregar, sem erro no console', async ({
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'escuro');
   expect(erros).toEqual([]);
+});
+
+test('cada visitante da demonstração tem a própria cópia, e dá para recomeçar', async ({ browser }) => {
+  const abrir = async () => {
+    const p = await (await browser.newContext()).newPage();
+    await p.goto(`${DEMO}/entrar`);
+    await p.getByRole('button', { name: 'Entrar como administrador' }).click();
+    await p.waitForURL(`${DEMO}/`);
+    return p;
+  };
+  const [a, b] = [await abrir(), await abrir()];
+  const pausadas = (p: Page) => p.getByRole('button', { name: /^Liberar / });
+  await pausadas(a).first().click();
+  await expect(pausadas(a)).toHaveCount(2);
+  await b.reload();
+  await expect(pausadas(b)).toHaveCount(3);
+
+  // Trocar de perfil mantém a cópia; recomeçar traz tudo de volta.
+  await a.getByRole('button', { name: /^Conta de/ }).click();
+  await a.getByRole('menuitem', { name: 'Sair' }).click();
+  await a.getByRole('button', { name: 'Entrar como recepção' }).click();
+  await expect(pausadas(a)).toHaveCount(2);
+  await a.getByRole('button', { name: /^Conta de/ }).click();
+  await a.getByRole('menuitem', { name: 'Recomeçar demonstração' }).click();
+  await a.getByRole('button', { name: 'Entrar como recepção' }).click();
+  await expect(pausadas(a)).toHaveCount(3);
 });

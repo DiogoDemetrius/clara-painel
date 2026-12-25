@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import type { Perfil } from '@/dominio/equipe';
 import { ambiente } from '@/servidor/ambiente';
 import { usuarios } from '@/servidor/contexto';
-import { encerrarSessao, enderecoDoCliente, gravarSessao } from '@/servidor/sessao';
+import { encerrarSessao, enderecoDoCliente, entrarNaSala, fecharSala, gravarSessao } from '@/servidor/sessao';
 
 export type EstadoEntrada = { erro: string; email: string } | null;
 
@@ -24,11 +24,17 @@ export async function entrar(_: EstadoEntrada, f: FormData): Promise<EstadoEntra
 /** Só existe no modo demonstração, onde não há dado real. */
 export async function entrarNaDemonstracao(perfil: Perfil) {
   if (!ambiente().MODO_DEMONSTRACAO) redirect('/entrar');
-  const u = await usuarios();
-  const pessoa = u.listar().find((p) => p.perfil === perfil && p.ativo);
-  if (!pessoa) redirect('/entrar');
-  await gravarSessao(u.abrirSessao(pessoa.id));
+  await entrarNaSala(perfil === 'admin' ? 'admin' : 'recepcao');
   redirect('/');
+}
+
+/** Apaga o que este visitante mexeu e volta para a entrada. */
+export async function recomecarDemonstracao() {
+  if (ambiente().MODO_DEMONSTRACAO) {
+    await encerrarSessao();
+    await fecharSala();
+  }
+  redirect('/entrar');
 }
 
 export async function sair() {

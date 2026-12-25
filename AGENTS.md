@@ -8,7 +8,8 @@ Painel da recepção para clínicas que usam a Clara. Next.js no servidor, API d
 ## Regras que não podem quebrar
 - O `GESTAO_TOKEN` só é usado em `src/servidor/dados/api.ts`. Nunca vai ao navegador, a logs ou ao Git. Não leia nem mostre o `.env`.
 - Nada de paciente no banco do painel, e nenhum nome, telefone ou mensagem em log. O log usa a rota modelo (`/conversas/:telefone`).
-- Toda página e toda ação começa com `exigirSessao()` ou `exigirAdmin()`.
+- Toda página e toda ação começa com `exigirSessao()` ou `exigirAdmin()`, direto ou por `comSessao()`. Há um teste para isso.
+- Rota da API com telefone ou busca é mascarada no servidor, antes de ir ao navegador. Telefone nunca entra no endereço das páginas: use `referencias()`.
 - Nada de clínica fixa no código: vem de `GET /clinica` e do `.env`.
 - Componentes usam só os tokens de `globals.css`. Cor nova entra em `src/dominio/cores.ts`, com teste de contraste.
 - Falta algo na API? Peça a mudança na automação. O contrato é `docs/api-gestao.md` do backend-atendimento-ia, só leitura.

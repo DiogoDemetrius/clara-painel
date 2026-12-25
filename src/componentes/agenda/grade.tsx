@@ -55,8 +55,10 @@ export function Grade({ clinica, medicos, agenda, visao, data, agora, aoAbrirCon
     rolagem.current?.scrollTo({ top: inicial });
   }, [periodo, inicial]);
 
+  // Se a grade rola entre apertar e soltar, o clique numa consulta chega à coluna: só vale o que começou no vazio.
+  const comecouNoVazio = useRef(false);
   function clicarNoVazio(e: MouseEvent<HTMLDivElement>, c: (typeof colunas)[number]) {
-    if (e.target !== e.currentTarget || foiArraste() || !podeMarcarEm(c.medico, c.data, limites)) return;
+    if (e.target !== e.currentTarget || !comecouNoVazio.current || foiArraste() || !podeMarcarEm(c.medico, c.data, limites)) return;
     const min = faixa.de + (e.clientY - e.currentTarget.getBoundingClientRect().top) / px;
     if (c.data === hoje.data && min < hoje.minutos) return;
     aoMarcar(c.medico.id, c.data, min - c.medico.duracao_minutos / 2);
@@ -102,6 +104,7 @@ export function Grade({ clinica, medicos, agenda, visao, data, agora, aoAbrirCon
               <div
                 key={c.chave}
                 data-coluna={c.chave}
+                onPointerDown={(e) => { comecouNoVazio.current = e.target === e.currentTarget; }}
                 onClick={(e) => clicarNoVazio(e, c)}
                 style={{ ...coresDe(clinica.medicos, c.medico.id), backgroundImage: `repeating-linear-gradient(to bottom, var(--linha) 0 1px, transparent 1px ${60 * px}px)` }}
                 className={cn('relative min-w-0 border-l border-linha', podeMarcarEm(c.medico, c.data, limites) && 'cursor-cell')}
