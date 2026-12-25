@@ -369,10 +369,11 @@ export class DadosDeDemonstracao implements FonteDeDados {
       // Como na automação: a passada fica no Google Agenda sem o nome, e a agenda a mostra como um evento qualquer.
       if (c.status !== 'cancelada' && passou(c)) this.bloqueios.set(id, { id, medicos: [c.medico_id], medico_id: c.medico_id, titulo: `Consulta — ${nomeDoMedico(this.qualquer(c.medico_id))}`, inicio: c.inicio, fim: c.fim, dia_inteiro: false, da_clinica: false, removivel: false });
     }
-    for (const m of this.falas!.get(telefone) ?? []) this.arquivos.apagar(m.id);
+    const comArquivo = (this.falas!.get(telefone) ?? []).filter((m) => m.arquivo);
+    for (const m of comArquivo) this.arquivos.apagar(m.id);
     this.falas!.delete(telefone);
     this.pausas.delete(telefone);
-    return { consultas_canceladas: ativas.length - passadas, consultas_anonimizadas: passadas, mensagens_apagadas: mensagens, cadastro_apagado: this.nomes.delete(telefone) };
+    return { consultas_canceladas: ativas.length - passadas, consultas_anonimizadas: passadas, mensagens_apagadas: mensagens, arquivos_apagados: comArquivo.length, cadastro_apagado: this.nomes.delete(telefone) };
   }
 
   async alertas(limite: number) {

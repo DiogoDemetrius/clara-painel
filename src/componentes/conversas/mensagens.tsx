@@ -35,8 +35,10 @@ function Texto({ children }: { children: string }) {
 }
 function Conteudo({ m, arquivos }: { m: MensagemNaTela; arquivos: string }) {
   if (m.arquivo) {
-    const audio = m.tipo === 'audio';
-    const escrito = audio ? m.texto.trim() : m.arquivo.legenda?.trim();
+    const legenda = m.arquivo.legenda?.trim();
+    // No áudio do paciente, o texto é a transcrição.
+    const audio = m.tipo === 'audio' && !legenda;
+    const escrito = audio ? m.texto.trim() : legenda;
     return (
       <>
         <Arquivo a={m.arquivo} src={`${arquivos}/${m.id}`} />

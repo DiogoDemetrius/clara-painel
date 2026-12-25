@@ -45,6 +45,12 @@ describe('cliente da API de gestão', () => {
     for (const id of ['', '.', '..']) await expect(api.cancelar(id)).rejects.toMatchObject({ codigo: 'parametros_invalidos' });
     expect(f).toHaveBeenCalledTimes(2);
   });
+  it('entrega o arquivo, repassa o 416 e traduz o resto', async () => {
+    const pedir = (status: number) => montar(() => new Response('x', { status })).api.arquivo('5561999990142', 9);
+    expect([(await pedir(206)).status, (await pedir(416)).status]).toEqual([206, 416]);
+    await expect(pedir(404)).rejects.toMatchObject({ codigo: 'arquivo_nao_encontrado' });
+    await expect(pedir(500)).rejects.toMatchObject({ codigo: 'sem_conexao' });
+  });
   it('só manda na busca o que foi preenchido', async () => {
     const { api, f } = montar(() => Response.json({}));
     await api.agenda('2027-01-12', '2027-01-12');

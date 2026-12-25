@@ -2,6 +2,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { REAL } from '../../playwright.config';
 import { abrirDemo, criarAdmin, criarSenha, entrar } from './apoio';
 
+// Microfone de mentira do próprio Chrome.
+test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
+
 const buscar = (p: Page, termo: string) => p.getByLabel('Buscar por nome ou telefone').fill(termo);
 const item = (p: Page, nome: string) => p.locator('main').getByRole('link', { name: nome });
 
@@ -182,6 +185,13 @@ test('ao vivo: mensagem nova, antigas, falhas de envio e fim da sessão', async 
   expect([await arquivo.text(), arquivo.headers()['content-type'], arquivo.headers()['content-disposition']]).toEqual(['<script>alert(1)</script>', 'application/octet-stream', 'attachment']);
   await page.locator('input[type=file]').setInputFiles({ name: 'grande.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(1024 * 1024 + 1) });
   await expect(page.getByText('Passa de 1 MB: grande.pdf')).toBeVisible();
+
+  // Voz vai sem legenda, senão a API recusa.
+  await page.getByRole('button', { name: 'Gravar áudio' }).click();
+  await expect(page.getByText('0:01', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar áudio' }).click();
+  await expect(mensagens.locator('audio')).toHaveAttribute('src', /^\/api\/arquivos\//);
+  await expect(mensagens.getByRole('alert')).toHaveCount(0);
 
   await page.context().clearCookies();
   await page.request.get('http://127.0.0.1:3111/chegou-mensagem');

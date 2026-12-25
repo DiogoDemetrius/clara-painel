@@ -143,7 +143,7 @@ describe('pedidos LGPD', () => {
     const { telefone } = (await d.conversas({ busca: 'vilela' })).itens[0]!;
     const antes = await d.conversa(telefone);
     const futuras = antes.consultas.filter((c) => Date.parse(c.inicio) > agora).length;
-    expect(await d.excluirPaciente(telefone.slice(1))).toEqual({ consultas_canceladas: futuras, consultas_anonimizadas: antes.consultas.length - futuras, mensagens_apagadas: antes.mensagens.length, cadastro_apagado: true });
+    expect(await d.excluirPaciente(telefone.slice(1))).toEqual({ consultas_canceladas: futuras, consultas_anonimizadas: antes.consultas.length - futuras, mensagens_apagadas: antes.mensagens.length, arquivos_apagados: 0, cadastro_apagado: true });
     await expect(d.conversa(telefone)).rejects.toMatchObject({ codigo: 'conversa_nao_encontrada' });
     expect((await d.conversas({ busca: 'vilela' })).itens).toEqual([]);
     const { consultas } = await d.agenda('2027-01-04', '2027-02-12');
@@ -170,6 +170,7 @@ describe('pedidos LGPD', () => {
   });
   it('escreve a nota da exclusão e pega o final do telefone', () => {
     expect(notaDaExclusao({ consultas_canceladas: 1, consultas_anonimizadas: 3, mensagens_apagadas: 6, cadastro_apagado: true })).toBe('Dados excluídos pelo painel. 1 consulta futura cancelada, 3 passadas sem o nome na agenda e 6 mensagens apagadas.');
+    expect(notaDaExclusao({ consultas_canceladas: 0, consultas_anonimizadas: 0, mensagens_apagadas: 6, arquivos_apagados: 2, cadastro_apagado: true })).toMatch(/6 mensagens apagadas, com 2 arquivos\.$/);
     expect(finalDoTelefone('+55 61 90000-0634')).toBe('0634');
   });
 });

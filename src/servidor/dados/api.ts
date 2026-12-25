@@ -80,7 +80,7 @@ export class DadosDaApi implements FonteDeDados {
     const r = await fetch(`${url}/conversas/${encodeURIComponent(telefone)}/mensagens/${id}/arquivo`, {
       headers: { authorization: `Bearer ${token}`, 'x-gestao-usuario': usuario, ...(trecho && { range: trecho }) }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(60_000),
     }).catch(() => undefined);
-    if (r?.ok) return r;
+    if (r?.ok || r?.status === 416) return r; // 416: o navegador pediu um trecho além do fim
     await r?.body?.cancel();
     if (r?.status === 404) throw new ErroDaApi('arquivo_nao_encontrado', 'Esse arquivo não está mais guardado.', 404);
     registrar(`API de gestão: GET /conversas/:telefone/mensagens/:id/arquivo ${r ? `respondeu ${r.status}` : 'sem resposta'}`);

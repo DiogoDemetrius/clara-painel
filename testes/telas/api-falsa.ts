@@ -88,7 +88,9 @@ createServer((req, res) => {
         const id = vivas.length + 1;
         guardados.set(id, { mime: a.type, bytes: Buffer.from(await a.arrayBuffer()) });
         const legenda = String(f.get('legenda')) || null;
-        vivas.push(msg(id, 'equipe', legenda ?? '', { origem: 'painel', usuario: 'vivo@testes.example', situacao: 'enviada', tipo: 'outro', arquivo: { nome: a.name, mime: a.type, tamanho: a.size, duracao: null, legenda } }));
+        const voz = f.get('voz') === 'true';
+        if (voz && legenda) return responder(422, { codigo: 'arquivo_recusado', mensagem: 'Mensagem de voz não leva legenda. Mande o texto numa mensagem separada.' });
+        vivas.push(msg(id, 'equipe', legenda ?? '', { origem: 'painel', usuario: 'vivo@testes.example', situacao: 'enviada', tipo: a.type.startsWith('audio/') ? 'audio' : 'outro', arquivo: { nome: a.name, mime: a.type, tamanho: a.size, duracao: null, legenda } }));
         responder(202, vivas.at(-1));
         avisar('conversa', { telefone: VIVA });
       });

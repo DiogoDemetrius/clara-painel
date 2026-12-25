@@ -154,7 +154,7 @@ export const TEXTO_DO_PEDIDO: Record<TipoDePedido, string> = {
   outro: 'Outro pedido',
 };
 
-export type Exclusao = { consultas_canceladas: number; consultas_anonimizadas: number; mensagens_apagadas: number; cadastro_apagado: boolean };
+export type Exclusao = { consultas_canceladas: number; consultas_anonimizadas: number; mensagens_apagadas: number; arquivos_apagados?: number; cadastro_apagado: boolean };
 /** O que a recepção precisa fazer em cada pedido. */
 export const ORIENTACAO: Record<TipoDePedido, string> = {
   acesso: 'Envie ao paciente os dados que a clínica tem dele. O cadastro e as mensagens estão na conversa.',
@@ -168,7 +168,7 @@ export const MAX_NOME = 120;
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 export const contarMensagens = (n: number) => (n >= MAX_MENSAGENS ? `mais de ${MAX_MENSAGENS - 1} mensagens` : contar(n, 'mensagem', 'mensagens'));
 export const notaDaExclusao = (e: Exclusao) =>
-  `Dados excluídos pelo painel. ${contar(e.consultas_canceladas, 'consulta futura cancelada', 'consultas futuras canceladas')}, ${contar(e.consultas_anonimizadas, 'passada', 'passadas')} sem o nome na agenda e ${contar(e.mensagens_apagadas, 'mensagem', 'mensagens')} ${e.mensagens_apagadas === 1 ? 'apagada' : 'apagadas'}.`;
+  `Dados excluídos pelo painel. ${contar(e.consultas_canceladas, 'consulta futura cancelada', 'consultas futuras canceladas')}, ${contar(e.consultas_anonimizadas, 'passada', 'passadas')} sem o nome na agenda e ${contar(e.mensagens_apagadas, 'mensagem', 'mensagens')} ${e.mensagens_apagadas === 1 ? 'apagada' : 'apagadas'}${e.arquivos_apagados ? `, com ${contar(e.arquivos_apagados, 'arquivo', 'arquivos')}` : ''}.`;
 export const consultasAtualizadas = (n: number) => (n ? `${contar(n, 'consulta atualizada', 'consultas atualizadas')} no Google Agenda.` : undefined);
 export const finalDoTelefone = (telefone: string) => telefone.replace(/\D/g, '').slice(-4);
 

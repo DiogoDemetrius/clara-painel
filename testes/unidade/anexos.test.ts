@@ -31,7 +31,7 @@ describe('anexos', () => {
     const parte = await d.arquivo(telefone, m.id, 'bytes=2-4');
     expect([parte.status, parte.headers.get('content-range'), await parte.text()]).toEqual([206, 'bytes 2-4/10', '234']);
     await expect(d.arquivo('+5561900000977', m.id)).rejects.toMatchObject({ status: 404 });
-    await d.excluirPaciente(telefone);
+    expect(await d.excluirPaciente(telefone)).toMatchObject({ arquivos_apagados: 1 });
     await expect(d.arquivo(telefone, m.id)).rejects.toMatchObject({ status: 404 });
   });
 });
