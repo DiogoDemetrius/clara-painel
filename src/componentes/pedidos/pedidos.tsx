@@ -16,9 +16,10 @@ import { Botao } from '../ui/botao';
 import { TextoLongo } from '../ui/campo';
 import { Dialogo } from '../ui/dialogo';
 import { useAcao } from '../usar-acao';
+import { CorrigirNome } from './corrigir';
 import { ExcluirDados } from './excluir';
 
-export type PedidoNaTela = Pedido & { nome: string | null; ref: string };
+export type PedidoNaTela = Pedido & { ref: string };
 
 export function Pedidos({ itens, atendidos, hoje }: { itens: PedidoNaTela[]; atendidos: boolean; hoje: string }) {
   const [atendendo, setAtendendo] = useState<PedidoNaTela>();
@@ -53,6 +54,7 @@ export function Pedidos({ itens, atendidos, hoje }: { itens: PedidoNaTela[]; ate
 
 function Aberto({ pedido: p, hoje, aoAtender }: { pedido: PedidoNaTela; hoje: string; aoAtender: () => void }) {
   const prazo = textoDoPrazo(p.prazo, hoje);
+  const corrige = p.tipo === 'correcao' && !!p.nome;
   const tom = prazo.dias < 0 ? 'bg-perigo-suave text-perigo' : prazo.dias <= 3 ? 'bg-alerta-suave text-alerta' : 'bg-rebaixo text-tinta';
   return (
     <li aria-label={`${TEXTO_DO_PEDIDO[p.tipo]}, ${p.nome ?? mostrarTelefone(p.telefone)}`} className="grid overflow-hidden rounded-g border border-linha bg-superficie md:grid-cols-[14rem_1fr]">
@@ -67,7 +69,8 @@ function Aberto({ pedido: p, hoje, aoAtender }: { pedido: PedidoNaTela; hoje: st
         <p className="mt-1 text-pretty text-suave">{ORIENTACAO[p.tipo]}</p>
         <div className="mt-4 flex flex-wrap gap-2 max-md:grid">
           {p.tipo === 'exclusao' && <ExcluirDados telefone={p.telefone} hoje={hoje} rotulo="Excluir dados" />}
-          <Botao tipo={p.tipo === 'exclusao' ? 'neutro' : 'principal'} onClick={aoAtender}><Check aria-hidden />Marcar como atendido</Botao>
+          {corrige && <CorrigirNome telefone={p.telefone} nome={p.nome!} />}
+          <Botao tipo={p.tipo === 'exclusao' || corrige ? 'neutro' : 'principal'} onClick={aoAtender}><Check aria-hidden />Marcar como atendido</Botao>
           <Botao asChild tipo="discreto"><Link href={`/conversas/${p.ref}`} scroll={false} prefetch={false}><MessagesSquare aria-hidden />Ver conversa</Link></Botao>
         </div>
       </div>
@@ -82,7 +85,7 @@ function Atendido({ pedido: p, hoje }: { pedido: PedidoNaTela; hoje: string }) {
         <h2 className="text-secao font-semibold">{TEXTO_DO_PEDIDO[p.tipo]}</h2>
         <p className="flex items-center gap-1.5 text-legenda text-acao"><Check className="size-4" aria-hidden />Atendido {quandoCurto(p.atendido_em!, hoje)}</p>
       </div>
-      <p className="mt-0.5 text-suave">{mostrarTelefone(p.telefone)}, pediu {quandoCurto(p.criado_em, hoje)}</p>
+      <p className="mt-0.5 text-suave">{p.nome && <span className="font-medium text-tinta">{p.nome}, </span>}{mostrarTelefone(p.telefone)}, pediu {quandoCurto(p.criado_em, hoje)}</p>
       {p.detalhe && <p className="mt-3 wrap-anywhere whitespace-pre-wrap">{p.detalhe}</p>}
       <p className="mt-3 border-t border-linha pt-3 wrap-anywhere whitespace-pre-wrap"><span className="font-medium">{p.atendido_por ?? 'Equipe'}:</span> {p.nota ?? <span className="text-suave">sem nota</span>}</p>
     </li>

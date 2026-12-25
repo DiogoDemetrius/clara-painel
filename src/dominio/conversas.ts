@@ -10,6 +10,7 @@ export type Conversa = {
   mensagens: number;
   proxima_consulta: string | null;
 };
+/** `clara` vazio: a mensagem chegou com a conversa pausada. */
 export type Turno = { paciente: string; clara: string; em: string };
 export type ConsultaDaConversa = Pick<Consulta, 'google_event_id' | 'inicio' | 'fim' | 'status' | 'medico_id' | 'confirmada_em' | 'presenca'>;
 export type ConversaCompleta = {
@@ -73,6 +74,8 @@ export type TipoDePedido = 'acesso' | 'correcao' | 'exclusao' | 'revogar_consent
 export type Pedido = {
   id: number;
   telefone: string;
+  /** Do cadastro atual. Depois da exclusão, vem vazio. */
+  nome: string | null;
   tipo: TipoDePedido;
   detalhe: string;
   criado_em: string;
@@ -89,20 +92,22 @@ export const TEXTO_DO_PEDIDO: Record<TipoDePedido, string> = {
   outro: 'Outro pedido',
 };
 
-export type Exclusao = { consultas_canceladas: number; mensagens_apagadas: number; cadastro_apagado: boolean };
+export type Exclusao = { consultas_canceladas: number; consultas_anonimizadas: number; mensagens_apagadas: number; cadastro_apagado: boolean };
 /** O que a recepção precisa fazer em cada pedido. */
 export const ORIENTACAO: Record<TipoDePedido, string> = {
   acesso: 'Envie ao paciente os dados que a clínica tem dele. O cadastro e as mensagens estão na conversa.',
-  correcao: 'Corrija o que ele apontou e avise que foi feito.',
+  correcao: 'Corrija o que foi pedido e avise o paciente. O nome dá para corrigir por aqui.',
   exclusao: 'Avise o paciente e só depois exclua os dados.',
   revogar_consentimento: 'A Clara já parou de guardar o resumo do atendimento. Falta só responder ao paciente.',
   outro: 'Leia o pedido e responda ao paciente.',
 };
 export const MAX_NOTA = 500;
+export const MAX_NOME = 120;
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 export const trocas = (n: number) => contar(n, 'troca de mensagens', 'trocas de mensagens');
 export const notaDaExclusao = (e: Exclusao) =>
-  `Dados excluídos pelo painel. ${contar(e.consultas_canceladas, 'consulta futura cancelada', 'consultas futuras canceladas')} e ${trocas(e.mensagens_apagadas)} ${e.mensagens_apagadas === 1 ? 'apagada' : 'apagadas'}.`;
+  `Dados excluídos pelo painel. ${contar(e.consultas_canceladas, 'consulta futura cancelada', 'consultas futuras canceladas')}, ${contar(e.consultas_anonimizadas, 'passada', 'passadas')} sem o nome na agenda e ${trocas(e.mensagens_apagadas)} ${e.mensagens_apagadas === 1 ? 'apagada' : 'apagadas'}.`;
+export const consultasAtualizadas = (n: number) => (n ? `${contar(n, 'consulta atualizada', 'consultas atualizadas')} no Google Agenda.` : undefined);
 export const finalDoTelefone = (telefone: string) => telefone.replace(/\D/g, '').slice(-4);
 
 /** "Vence hoje", "Vence em 2 dias", "Venceu há 1 dia" */

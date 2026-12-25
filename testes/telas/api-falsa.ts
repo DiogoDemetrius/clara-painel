@@ -10,10 +10,11 @@ const CLINICA = {
 };
 let pego = false;
 // Pedidos LGPD só para quem testa essa tela; para os outros, a rota fica fora do ar.
-const pedido = (id: number, tipo: string, final: string) => ({ id, tipo, telefone: `+556190000${final}`, detalhe: `Pedido ${id}`, criado_em: '2027-01-04T09:00:00.000-03:00', prazo: '2027-01-19', atendido_em: null as string | null, atendido_por: null as string | null, nota: null as string | null });
+const pedido = (id: number, tipo: string, final: string) => ({ id, tipo, telefone: `+556190000${final}`, nome: null as string | null, detalhe: `Pedido ${id}`, criado_em: '2027-01-04T09:00:00.000-03:00', prazo: '2027-01-19', atendido_em: null as string | null, atendido_por: null as string | null, nota: null as string | null });
 const PEDIDOS = [pedido(1, 'exclusao', '1111'), pedido(2, 'exclusao', '2222'), pedido(3, 'acesso', '3333')];
 const excluidos = new Set<string>();
 let falhou = false;
+let leituras = 0;
 createServer((req, res) => {
   const responder = (status: number, corpo: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(corpo));
   if (req.url === '/pronta') return responder(200, {});
@@ -35,9 +36,9 @@ createServer((req, res) => {
     }
     if (recurso === 'pacientes' && req.method === 'DELETE') {
       // A primeira tentativa cai no meio, como quando o Google Agenda não responde.
-      if (!falhou) { falhou = true; return responder(502, { codigo: 'falha_na_agenda', mensagem: 'O Google Agenda não respondeu.' }); }
+      if (!falhou) { falhou = true; return responder(500, { message: 'x' }); }
       excluidos.add(id!);
-      return responder(200, { consultas_canceladas: 1, mensagens_apagadas: 1, cadastro_apagado: true });
+      return responder(200, { consultas_canceladas: 1, consultas_anonimizadas: 2, mensagens_apagadas: 1, cadastro_apagado: true });
     }
     if (recurso === 'privacidade' && req.method === 'POST') {
       let corpo = '';
@@ -52,7 +53,15 @@ createServer((req, res) => {
   }
   if (req.headers['x-gestao-usuario'] === 'adm@testes.example') {
     const a = (id: number, metodo: string, r: string, status = 200) => ({ id, usuario: 'bia@testes.example', metodo, rota: `/gestao/v1${r}`, status, criado_em: `2027-01-04T09:0${id}:00.000-03:00` });
-    if (rota.pathname === '/gestao/v1/auditoria') return responder(200, { itens: [a(5, 'GET', '/conversas/5561900004444'), a(4, 'GET', '/conversas?busca=Souza'), a(3, 'GET', '/conversas?busca=Souz%61'), a(2, 'POST', '/consultas/evento/cancelar', 404)] });
+    if (rota.pathname === '/gestao/v1/auditoria' && rota.searchParams.get('de') === '2026-12-01') {
+      // Período com 501 registros. Cada leitura acrescenta um no topo, como na API de verdade.
+      const n = (v: string, padrao: number) => Number(rota.searchParams.get(v) ?? padrao);
+      const topo = Math.min(501 + leituras++, n('ate_id', Infinity));
+      const itens = Array.from({ length: topo }, (_, i) => ({ ...a(1, 'POST', `/privacidade/${topo - i}/atender`), id: topo - i }));
+      return responder(200, { itens: itens.slice(n('deslocamento', 0), n('deslocamento', 0) + n('limite', 100)) });
+    }
+    if (rota.pathname === '/gestao/v1/auditoria' && rota.searchParams.has('usuario')) return responder(200, { itens: rota.searchParams.get('usuario') === 'adm@testes.example' ? [{ ...a(6, 'GET', '/auditoria'), usuario: 'adm@testes.example' }] : [] });
+    if (rota.pathname === '/gestao/v1/auditoria') return responder(200, { itens: [a(5, 'GET', '/conversas/5561900004444'), a(4, 'GET', '/conversas?busca=Quintanilha'), a(3, 'GET', '/conversas?busca=Quintanilh%61'), a(2, 'POST', '/consultas/evento/cancelar', 404)] });
     if (rota.pathname === '/gestao/v1/alertas') return responder(200, { itens: [{ id: 2, tipo: 'mensagem não enviada', detalhe: 'numero 5561900004444 recusado', paciente: '***4444', criado_em: '2026-01-04T09:00:00.000-03:00' }] });
   }
   if (rota.pathname === '/gestao/v1/privacidade') return responder(500, { message: 'x' });

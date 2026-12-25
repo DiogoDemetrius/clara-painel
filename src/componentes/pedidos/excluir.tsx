@@ -68,7 +68,7 @@ function Confirmar({ telefone, hoje, previa: p, aoFechar }: { telefone: string; 
           {p.mensagens > 0 && <li><MessageSquareX aria-hidden />{trocas(p.mensagens)} com a Clara</li>}
           {p.consultas.map((c) => <li key={c.id}><CalendarX2 aria-hidden /><span>Consulta {quandoCurto(c.inicio, hoje)}{c.medico && `, ${c.medico}`}, será cancelada</span></li>)}
         </ul>
-        <p className="text-legenda text-pretty text-suave">O prontuário não muda. Consultas que já passaram continuam no Google Agenda com o nome: apague por lá.</p>
+        <p className="text-legenda text-pretty text-suave">O prontuário não muda. As consultas que já passaram ficam no Google Agenda sem o nome, só para a clínica não perder o histórico.</p>
         <label className="flex cursor-pointer items-start gap-3 rounded-m border border-linha p-3 hover:bg-rebaixo has-checked:border-acao">
           <input type="checkbox" checked={avisou} onChange={(e) => setAvisou(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-acao" />
           <span><span className="block font-medium">Já respondi ao paciente</span><span className="text-suave">Se a clínica escrever depois, o telefone volta para o cadastro.</span></span>

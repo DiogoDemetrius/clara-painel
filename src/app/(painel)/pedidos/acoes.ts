@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { nomeDoMedico } from '@/dominio/clinica';
-import { finalDoTelefone, MAX_NOTA, notaDaExclusao } from '@/dominio/conversas';
+import { finalDoTelefone, MAX_NOME, MAX_NOTA, notaDaExclusao } from '@/dominio/conversas';
 import { mesmoTelefone } from '@/dominio/telefone';
 import { comSessao, lerTelefone } from '@/servidor/acao';
 import { agora, clinica } from '@/servidor/contexto';
@@ -14,6 +14,13 @@ export async function atenderPedido(id: number, nota: string) {
   return comSessao(true, async (d, u) => {
     await d.atender(z.number().int().positive().parse(id), z.string().trim().min(1).max(MAX_NOTA).parse(nota), u.email);
     return {};
+  });
+}
+
+export async function corrigirNome(telefone: string, nome: string) {
+  return comSessao(true, async (d) => {
+    const r = await d.corrigirNome(lerTelefone(telefone), z.string().trim().min(1).max(MAX_NOME).parse(nome));
+    return { consultas: r.consultas_atualizadas };
   });
 }
 

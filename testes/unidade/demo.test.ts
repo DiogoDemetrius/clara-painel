@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataDe, diaDaSemana, diaPorExtenso, instanteNaClinica, naClinica, resumoDoDia, semanaDe, somarDias } from '@/dominio/agenda';
+import { dataDe, diaDaSemana, diaPorExtenso, expedienteNoDia, instanteNaClinica, naClinica, resumoDoDia, semanaDe, somarDias } from '@/dominio/agenda';
 import { agoraDaDemonstracao, DadosDeDemonstracao } from '@/servidor/dados/demo';
 
 const SP = 'America/Sao_Paulo';
@@ -74,5 +74,14 @@ describe('demonstração', () => {
     await d.liberar(p[0]!.telefone);
     expect((await d.conversas({ pausadas: true })).itens).toHaveLength(2);
     expect(diaPorExtenso('2027-01-12')).toBe('terça, 12 de janeiro');
+  });
+  it('em qualquer dia, todo médico que atende tem horário para marcar', async () => {
+    for (let i = 0; i < 21; i++) {
+      const t = agoraDaDemonstracao(Date.parse('2026-12-21T12:00:00-03:00') + i * 86_400_000);
+      const d = new DadosDeDemonstracao(() => t);
+      const hoje = naClinica(t, 'America/Sao_Paulo').data;
+      const { medicos } = await d.clinica();
+      for (const m of medicos.filter((x) => expedienteNoDia(x, hoje))) expect((await d.horarios(hoje, m.id)).horarios.length, `${hoje} ${m.id}`).toBeGreaterThan(0);
+    }
   });
 });

@@ -57,7 +57,10 @@ describe('cliente da API de gestão', () => {
     await api.atender(7, 'ok');
     await api.excluirPaciente('5561999990142');
     await api.alertas(200);
-    await api.auditoria(500);
-    expect(f.mock.calls.map((x) => String(x[0]).split('/v1')[1])).toEqual(['/agenda?de=2027-01-12&ate=2027-01-12', '/bloqueios/x', '/conversas?busca=ana&limite=6', '/conversas/5561999990142', '/conversas/5561999990142/pausar', '/privacidade', '/privacidade?abertos=false', '/privacidade/7/atender', '/pacientes/5561999990142', '/alertas?limite=200', '/auditoria?limite=500']);
+    await api.auditoria({ limite: 500 });
+    await api.auditoria({ limite: 500, deslocamento: 500, ate_id: 90, usuario: 'ana@x.example', de: '2027-01-01', ate: '2027-01-12' });
+    await api.corrigirNome('5561999990142', 'Ana Lima');
+    expect(f.mock.calls.at(-1)![1]).toMatchObject({ method: 'PATCH', body: '{"nome":"Ana Lima"}' });
+    expect(f.mock.calls.map((x) => String(x[0]).split('/v1')[1])).toEqual(['/agenda?de=2027-01-12&ate=2027-01-12', '/bloqueios/x', '/conversas?busca=ana&limite=6', '/conversas/5561999990142', '/conversas/5561999990142/pausar', '/privacidade', '/privacidade?abertos=false', '/privacidade/7/atender', '/pacientes/5561999990142', '/alertas?limite=200', '/auditoria?limite=500', '/auditoria?limite=500&deslocamento=500&ate_id=90&usuario=ana%40x.example&de=2027-01-01&ate=2027-01-12', '/pacientes/5561999990142']);
   });
 });

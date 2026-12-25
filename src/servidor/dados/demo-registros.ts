@@ -56,6 +56,7 @@ const ROTAS: { [M in keyof FonteDeDados]: (...a: Parameters<FonteDeDados[M]>) =>
   liberar: (t) => ['POST', `/conversas/${so(t)}/liberar`],
   pedidos: () => ['GET', '/privacidade'],
   atender: (id) => ['POST', `/privacidade/${id}/atender`],
+  corrigirNome: (t) => ['PATCH', `/pacientes/${so(t)}`],
   excluirPaciente: (t) => ['DELETE', `/pacientes/${so(t)}`],
   alertas: () => ['GET', '/alertas'],
   auditoria: () => ['GET', '/auditoria'],

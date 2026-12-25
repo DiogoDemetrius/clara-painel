@@ -1,6 +1,8 @@
-import { dataDe } from './agenda';
+import { dataDe, dataValida } from './agenda';
 
 export type Alerta = { id: number; tipo: string; detalhe: string; paciente: string | null; criado_em: string };
+/** `ate_id` é o primeiro item da primeira página: sem ele, os acessos novos empurram a lista entre uma página e outra. */
+export type FiltroDaAuditoria = { limite: number; deslocamento?: number; ate_id?: number; usuario?: string; de?: string; ate?: string };
 export type Acesso = { id: number; usuario: string; metodo: string; rota: string; status: number; criado_em: string };
 
 /** Vale para qualquer texto técnico: um erro pode trazer o número junto. */
@@ -49,11 +51,27 @@ export function descreverAcesso({ metodo, rota }: Pick<Acesso, 'metodo' | 'rota'
     case 'POST conversas': return r(acao === 'pausar' ? 'Pausou a Clara' : acao === 'liberar' ? 'Liberou a Clara' : 'Mudou uma conversa', final(id));
     case 'GET privacidade': return r('Viu os pedidos LGPD');
     case 'POST privacidade': return r('Atendeu um pedido LGPD', /^\d{1,9}$/.test(id) ? `nº ${id}` : '');
+    case 'PATCH pacientes': return r('Corrigiu o nome de um paciente', final(id));
     case 'DELETE pacientes': return r('Excluiu os dados de um paciente', final(id));
     case 'GET alertas': return r('Viu os alertas');
     case 'GET auditoria': return r('Viu a auditoria');
     default: return r(muda ? 'Fez outra mudança' : 'Fez outra leitura');
   }
+}
+
+export type FiltroNaTela = { pessoa: string; de: string; ate: string; pagina: number; ateId?: number };
+/** Lê os filtros do endereço. Página sem `ate_id` não é confiável: volta para a primeira. */
+export function lerFiltroDaAuditoria(p: Record<string, string | string[] | undefined>): FiltroNaTela {
+  const inteiro = (v: unknown) => (typeof v === 'string' && /^[1-9]\d{0,11}$/.test(v) ? Number(v) : undefined);
+  const datas = [p.de, p.ate].map((v) => (dataValida(v) ? v : ''));
+  const [de = '', ate = ''] = datas[0] && datas[1] ? datas.toSorted() : datas;
+  const ateId = inteiro(p.ate_id);
+  const pagina = ateId ? Math.min(inteiro(p.pagina) ?? 1, 10_000) : 1;
+  return { pessoa: typeof p.pessoa === 'string' ? p.pessoa : '', de, ate, pagina, ateId: pagina > 1 ? ateId : undefined };
+}
+export function enderecoDaAuditoria({ pessoa, de, ate, pagina, ateId }: FiltroNaTela) {
+  const q = new URLSearchParams(Object.entries({ pessoa, de, ate, ...(pagina > 1 && ateId ? { pagina: String(pagina), ate_id: String(ateId) } : {}) }).filter(([, v]) => v));
+  return `/auditoria${q.size ? `?${q}` : ''}`;
 }
 
 /** Junta repetições seguidas: a tela relida a cada dois minutos vira uma linha só. A mais nova vem primeiro. */

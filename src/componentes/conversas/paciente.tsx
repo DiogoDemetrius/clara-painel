@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { dataDe, estadoDaConsulta, jaComecou, quandoCurto } from '@/dominio/agenda';
 import { type Clinica, nomeDoMedico } from '@/dominio/clinica';
 import type { ConsultaDaConversa, ConversaCompleta } from '@/dominio/conversas';
+import { CorrigirNome } from '../pedidos/corrigir';
 import { ExcluirDados } from '../pedidos/excluir';
 import { coresDe, EstadoDaConsulta, Ponto } from '../agenda/estado';
 
@@ -25,7 +26,10 @@ export function DadosDaPessoa({ conversa, clinica, agora, hoje }: { conversa: Co
       ) : <p className="text-suave">Esta pessoa ainda não disse o nome, então não tem cadastro.</p>}
       <Consultas titulo="Próximas consultas" vazio="Nenhuma marcada" lista={futuras} {...{ clinica, agora, hoje }} />
       {passadas.length > 0 && <Consultas titulo="Anteriores" lista={passadas} {...{ clinica, agora, hoje }} />}
-      <ExcluirDados telefone={conversa.telefone} hoje={hoje} rotulo="Excluir dados" discreto />
+      <div className="grid">
+        {p?.nome && <CorrigirNome telefone={conversa.telefone} nome={p.nome} discreto />}
+        <ExcluirDados telefone={conversa.telefone} hoje={hoje} rotulo="Excluir dados" discreto />
+      </div>
     </div>
   );
 }

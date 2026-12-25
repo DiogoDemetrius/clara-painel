@@ -1,7 +1,7 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
 import type { Conversa, ConversaCompleta, Exclusao, Pedido } from '@/dominio/conversas';
-import type { Acesso, Alerta } from '@/dominio/registros';
+import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 import { ErroDaApi, erroDaResposta, semConexao } from './erros';
 import type { BloqueioCriado, FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
 
@@ -65,6 +65,9 @@ export class DadosDaApi implements FonteDeDados {
   atender(id: number, nota: string) {
     return this.#chamar('POST', '/privacidade/:id/atender', { rota: { id: String(id) }, corpo: { nota } });
   }
+  corrigirNome(telefone: string, nome: string) {
+    return this.#chamar<{ consultas_atualizadas: number }>('PATCH', '/pacientes/:telefone', { rota: { telefone }, corpo: { nome } });
+  }
   excluirPaciente(telefone: string) {
     return this.#chamar<Exclusao>('DELETE', '/pacientes/:telefone', { rota: { telefone } });
   }
@@ -72,8 +75,8 @@ export class DadosDaApi implements FonteDeDados {
   alertas(limite: number) {
     return this.#chamar<{ itens: Alerta[] }>('GET', '/alertas', { busca: { limite: String(limite) } });
   }
-  auditoria(limite: number) {
-    return this.#chamar<{ itens: Acesso[] }>('GET', '/auditoria', { busca: { limite: String(limite) } });
+  auditoria({ limite, deslocamento, ate_id, usuario, de, ate }: FiltroDaAuditoria) {
+    return this.#chamar<{ itens: Acesso[] }>('GET', '/auditoria', { busca: { limite: String(limite), deslocamento: deslocamento?.toString(), ate_id: ate_id?.toString(), usuario, de, ate } });
   }
 
   /**

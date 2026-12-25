@@ -94,15 +94,33 @@ describe('pedidos LGPD', () => {
     const { telefone } = (await d.conversas({ busca: 'vilela' })).itens[0]!;
     const antes = await d.conversa(telefone);
     const futuras = antes.consultas.filter((c) => Date.parse(c.inicio) > agora).length;
-    expect(await d.excluirPaciente(telefone.slice(1))).toEqual({ consultas_canceladas: futuras, mensagens_apagadas: antes.turnos.length, cadastro_apagado: true });
+    expect(await d.excluirPaciente(telefone.slice(1))).toEqual({ consultas_canceladas: futuras, consultas_anonimizadas: antes.consultas.length - futuras, mensagens_apagadas: antes.turnos.length, cadastro_apagado: true });
     await expect(d.conversa(telefone)).rejects.toMatchObject({ codigo: 'conversa_nao_encontrada' });
     expect((await d.conversas({ busca: 'vilela' })).itens).toEqual([]);
     const { consultas } = await d.agenda('2027-01-04', '2027-02-12');
     expect(consultas.length).toBeGreaterThan(200);
     expect(consultas.filter((c) => c.paciente.telefone === telefone || !c.paciente.nome)).toEqual([]);
   });
+  it('corrige o nome no cadastro, no pedido e na agenda', async () => {
+    const d = new DadosDeDemonstracao(() => agora);
+    const p = (await d.pedidos()).itens.find((x) => x.tipo === 'correcao')!;
+    expect(p.nome).toBeTruthy();
+    const { consultas } = await d.conversa(p.telefone);
+    expect(await d.corrigirNome(p.telefone, 'Ivone Paixão Lima')).toEqual({ consultas_atualizadas: consultas.length });
+    expect((await d.pedidos()).itens.find((x) => x.id === p.id)!.nome).toBe('Ivone Paixão Lima');
+    expect((await d.conversa(p.telefone)).paciente!.nome).toBe('Ivone Paixão Lima');
+    await expect(d.corrigirNome('5561988887777', 'X')).rejects.toMatchObject({ codigo: 'paciente_nao_encontrado' });
+  });
+  it('depois da exclusão, a consulta passada fica na agenda sem o nome', async () => {
+    const d = new DadosDeDemonstracao(() => agora);
+    const passada = (await d.agenda('2027-01-11', '2027-01-11')).consultas[0]!;
+    await d.excluirPaciente(passada.paciente.telefone!);
+    const { bloqueios } = await d.agenda('2027-01-11', '2027-01-11');
+    expect(bloqueios.find((b) => b.id === passada.google_event_id)).toMatchObject({ inicio: passada.inicio, removivel: false });
+    expect(JSON.stringify(bloqueios)).not.toContain(passada.paciente.nome);
+  });
   it('escreve a nota da exclusão e pega o final do telefone', () => {
-    expect(notaDaExclusao({ consultas_canceladas: 1, mensagens_apagadas: 6, cadastro_apagado: true })).toBe('Dados excluídos pelo painel. 1 consulta futura cancelada e 6 trocas de mensagens apagadas.');
+    expect(notaDaExclusao({ consultas_canceladas: 1, consultas_anonimizadas: 3, mensagens_apagadas: 6, cadastro_apagado: true })).toBe('Dados excluídos pelo painel. 1 consulta futura cancelada, 3 passadas sem o nome na agenda e 6 trocas de mensagens apagadas.');
     expect(finalDoTelefone('+55 61 90000-0634')).toBe('0634');
   });
 });

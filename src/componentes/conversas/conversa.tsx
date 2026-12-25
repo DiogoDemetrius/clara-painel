@@ -41,7 +41,7 @@ export function Conversa({ conversa: c, clinica, agora: doServidor, relogioParad
           {pausada && (
             <div className="flex gap-2.5 bg-alerta-suave px-4 py-2.5 text-alerta md:px-6">
               <CirclePause className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <p><span className="font-semibold">Clara pausada{c.pausada_ate && ` até ${horaDe(c.pausada_ate)}`}.</span> Responda pelo celular da clínica: o que chegar agora só aparece lá.</p>
+              <p><span className="font-semibold">Clara pausada{c.pausada_ate && ` até ${horaDe(c.pausada_ate)}`}.</span> Responda pelo celular da clínica. Aqui aparece só o que o paciente escreve.</p>
             </div>
           )}
         </div>

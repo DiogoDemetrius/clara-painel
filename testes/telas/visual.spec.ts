@@ -23,6 +23,7 @@ const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown>
   { nome: 'pedidos-excluir', rota: '/pedidos', abrir: async (p) => { await p.getByRole('button', { name: 'Excluir dados' }).click(); await p.getByLabel('Já respondi ao paciente').check(); await p.getByLabel(/4 últimos números/).fill('0634'); } },
   { nome: 'alertas', rota: '/alertas', abrir: (p) => p.getByText('Detalhe técnico').first().click() },
   { nome: 'auditoria', rota: '/auditoria' },
+  { nome: 'pedidos-corrigir', rota: '/pedidos', abrir: (p) => p.getByRole('button', { name: 'Corrigir nome' }).click() },
   { nome: 'menu-mais', rota: '/', abrir: async (p) => { const b = p.getByRole('button', { name: 'Mais' }); if (await b.isVisible()) await b.click(); } },
   { nome: 'equipe', rota: '/equipe' },
   { nome: 'equipe-nova', rota: '/equipe', abrir: (p) => p.getByRole('button', { name: 'Nova pessoa' }).click() },

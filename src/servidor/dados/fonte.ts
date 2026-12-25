@@ -1,7 +1,7 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
 import type { Conversa, ConversaCompleta, Exclusao, Pedido } from '@/dominio/conversas';
-import type { Acesso, Alerta } from '@/dominio/registros';
+import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 
 export type NovaConsulta = { telefone: string; nome: string; medico_id: string; inicio: string };
 export type NovoBloqueio = { titulo: string; medico_id: string | null; dia_inteiro: boolean; inicio: string; fim: string };
@@ -28,9 +28,11 @@ export interface FonteDeDados {
   pedidos(todos?: boolean): Promise<{ itens: Pedido[] }>;
   /** `por` só é usado na demonstração: a API sabe quem é pelo cabeçalho. */
   atender(id: number, nota: string, por: string): Promise<unknown>;
-  /** Sem volta: cancela as consultas futuras e apaga cadastro, consultas e conversa. */
+  /** Também troca o nome nas consultas do Google Agenda. Repetir é seguro. */
+  corrigirNome(telefone: string, nome: string): Promise<{ consultas_atualizadas: number }>;
+  /** Sem volta: apaga cadastro, consultas e conversa. No Google Agenda, tira as futuras e o nome das passadas. */
   excluirPaciente(telefone: string): Promise<Exclusao>;
   /** Mais novos primeiro. A API entrega até 500. */
   alertas(limite: number): Promise<{ itens: Alerta[] }>;
-  auditoria(limite: number): Promise<{ itens: Acesso[] }>;
+  auditoria(f: FiltroDaAuditoria): Promise<{ itens: Acesso[] }>;
 }

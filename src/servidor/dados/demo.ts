@@ -5,7 +5,7 @@ import {
 import type { Conversa, ConversaCompleta, Pedido, TipoDePedido } from '@/dominio/conversas';
 import { mesmoTelefone } from '@/dominio/telefone';
 import { DESCONHECIDOS, type Fala, falasComPessoa, falasDaMarcacao, falasDoAssunto, falasDoDesconhecido, falasDoLembrete, falasDoPedido, motivoDe } from './demo-conversas';
-import type { Acesso, Alerta } from '@/dominio/registros';
+import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 import { acessosIniciais, alertasIniciais } from './demo-registros';
 import { ErroDaApi } from './erros';
 import type { FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
@@ -97,7 +97,7 @@ export class DadosDeDemonstracao implements FonteDeDados {
     this.agora = agora;
     const ha = (dias: number) => this.iso(agora() - dias * 24 * HORA);
     this.registros = PEDIDOS.map((p, n) => ({
-      id: PEDIDOS.length - n, telefone: PACIENTES[p.i]!.telefone, tipo: p.tipo, detalhe: p.detalhe, criado_em: ha(p.dias), prazo: somarDias(dataDe(ha(p.dias)), 15),
+      id: PEDIDOS.length - n, telefone: PACIENTES[p.i]!.telefone, nome: null, tipo: p.tipo, detalhe: p.detalhe, criado_em: ha(p.dias), prazo: somarDias(dataDe(ha(p.dias)), 15),
       atendido_em: p.atendido ? ha(p.atendido.dias) : null, atendido_por: p.atendido?.por ?? null, nota: p.atendido?.nota ?? null,
     }));
     const haMinutos = (min: number) => this.iso(agora() - min * 60_000);
@@ -227,28 +227,43 @@ export class DadosDeDemonstracao implements FonteDeDados {
     this.pausas.delete(this.telefoneDe(telefone));
   }
   async pedidos(todos = false) {
-    return { itens: this.registros.filter((p) => todos || !p.atendido_em).map((p) => ({ ...p })) };
+    return { itens: this.registros.filter((p) => todos || !p.atendido_em).map((p) => ({ ...p, nome: this.nomes.get(p.telefone) ?? null })) };
   }
   async atender(id: number, nota: string, por: string) {
     const p = this.registros.find((x) => x.id === id && !x.atendido_em) ?? recusar('pedido_nao_encontrado', 'Pedido não encontrado ou já atendido.', 404);
     Object.assign(p, { atendido_em: this.iso(this.agora()), atendido_por: por, nota: nota.trim() || null });
   }
+  async corrigirNome(digitado: string, nome: string) {
+    const telefone = this.telefoneDe(digitado);
+    if (!this.nomes.has(telefone)) return recusar('paciente_nao_encontrado', 'Paciente não cadastrado.', 404);
+    this.historico(); // o que já foi dito fica com o nome antigo
+    this.nomes.set(telefone, nome.trim());
+    return { consultas_atualizadas: this.doPaciente(telefone).consultas.filter((c) => c.status !== 'cancelada').length };
+  }
   async excluirPaciente(digitado: string) {
     const telefone = this.telefoneDe(digitado);
     const mensagens = this.historico().get(telefone)?.length ?? 0;
-    const futuras = this.doPaciente(telefone).consultas.filter((c) => c.status !== 'cancelada' && Date.parse(c.inicio) > this.agora());
+    const ativas = this.doPaciente(telefone).consultas.filter((c) => c.status !== 'cancelada');
+    const passou = (c: Interna) => Date.parse(c.inicio) <= this.agora();
+    const passadas = ativas.filter(passou).length;
     this.excluidos.add(telefone);
-    for (const [id, c] of this.consultas) if (c.paciente.telefone === telefone) this.consultas.delete(id);
+    for (const [id, c] of this.consultas) {
+      if (c.paciente.telefone !== telefone) continue;
+      this.consultas.delete(id);
+      // Como na automação: a passada fica no Google Agenda sem o nome, e a agenda a mostra como um evento qualquer.
+      if (c.status !== 'cancelada' && passou(c)) this.bloqueios.set(id, { id, medicos: [c.medico_id], medico_id: c.medico_id, titulo: `Consulta — ${this.medico(c.medico_id).nome}`, inicio: c.inicio, fim: c.fim, dia_inteiro: false, da_clinica: false, removivel: false });
+    }
     this.falas!.delete(telefone);
     this.pausas.delete(telefone);
-    return { consultas_canceladas: futuras.length, mensagens_apagadas: mensagens, cadastro_apagado: this.nomes.delete(telefone) };
+    return { consultas_canceladas: ativas.length - passadas, consultas_anonimizadas: passadas, mensagens_apagadas: mensagens, cadastro_apagado: this.nomes.delete(telefone) };
   }
 
   async alertas(limite: number) {
     return { itens: this.avisos.slice(0, limite) };
   }
-  async auditoria(limite: number) {
-    return { itens: this.acessos.slice(0, limite) };
+  async auditoria({ limite, deslocamento = 0, ate_id, usuario, de, ate }: FiltroDaAuditoria) {
+    const itens = this.acessos.filter((x) => (!usuario || x.usuario === usuario) && (!ate_id || x.id <= ate_id) && (!de || dataDe(x.criado_em) >= de) && (!ate || dataDe(x.criado_em) <= ate));
+    return { itens: itens.slice(deslocamento, deslocamento + limite) };
   }
   anotar(usuario: string, metodo: string, rota: string, status: number) {
     this.acessos.unshift({ id: (this.acessos[0]?.id ?? 0) + 1, usuario, metodo, rota: `/gestao/v1${rota}`, status, criado_em: this.iso(this.agora()) });
@@ -366,9 +381,12 @@ export class DadosDeDemonstracao implements FonteDeDados {
       const ocupacao = distancia <= 7 ? 0.8 : Math.max(0.15, 0.75 - distancia * 0.02);
       let paciente = Math.floor(sorteio(`inicio ${data}`) * PACIENTES.length);
       for (const m of CLINICA.medicos) {
+        const vaga = (h: { inicio: string }) => sorteio(`vaga demo-${m.id}-${h.inicio.slice(0, 16)}`);
+        // Sempre sobra horário para marcar: a apresentação não pode cair num dia lotado.
+        const livres = new Set(this.grade(m, data).filter((h) => !this.ocupado(m.id, h)).sort((a, b) => vaga(b) - vaga(a)).slice(0, 1).map((h) => h.inicio));
         for (const h of this.quadros(m, data)) {
           const id = `demo-${m.id}-${h.inicio.slice(0, 16)}`;
-          if (sorteio(`vaga ${id}`) > ocupacao || this.ocupado(m.id, h)) continue;
+          if (livres.has(h.inicio) || vaga(h) > ocupacao || this.ocupado(m.id, h)) continue;
           const { telefone } = PACIENTES[paciente++ % PACIENTES.length]!;
           if (this.excluidos.has(telefone)) continue;
           const c = this.nova(id, m.id, telefone, h);

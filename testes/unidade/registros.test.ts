@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { descreverAcesso, explicarAlerta, juntarSeguidos, mascararNumeros, porDia } from '@/dominio/registros';
+import { descreverAcesso, enderecoDaAuditoria, explicarAlerta, juntarSeguidos, lerFiltroDaAuditoria, mascararNumeros, porDia } from '@/dominio/registros';
 import { DadosDeDemonstracao } from '@/servidor/dados/demo';
 import { anotando } from '@/servidor/dados/demo-registros';
 
@@ -15,6 +15,7 @@ describe('auditoria', () => {
     expect(ler('GET', '/conversas?pausadas=true&limite=200')).toBe('Viu a lista de conversas, pausadas');
     expect(ler('POST', '/privacidade/7/atender')).toBe('Atendeu um pedido LGPD, nº 7');
     expect(ler('DELETE', '/bloqueios/x?medico_id=a')).toBe('Removeu um bloqueio');
+    expect(ler('PATCH', '/pacientes/5561999990142')).toBe('Corrigiu o nome de um paciente, final 0142');
     expect(ler('PATCH', '/novidade/5561999990142')).toBe('Fez outra mudança');
   });
   it('nunca devolve telefone completo, busca ou identificador', () => {
@@ -27,14 +28,29 @@ describe('auditoria', () => {
     expect(r.map((i) => [i.a, i.vezes, i.desde.slice(11)])).toEqual([['v', 2, '10:02'], ['m', 1, '10:01'], ['v', 1, '00:01'], ['v', 1, '23:59']]);
     expect(porDia(r).map((d) => d.itens.length)).toEqual([3, 1]);
   });
+  it('lê os filtros do endereço e ignora o que não serve', () => {
+    expect(lerFiltroDaAuditoria({ pessoa: '3', de: '2027-01-12', ate: '2027-01-01', pagina: '2', ate_id: '90' })).toEqual({ pessoa: '3', de: '2027-01-01', ate: '2027-01-12', pagina: 2, ateId: 90 });
+    expect(lerFiltroDaAuditoria({ pessoa: ['1', '2'], de: '2027-13-40', pagina: '2' })).toEqual({ pessoa: '', de: '', ate: '', pagina: 1, ateId: undefined });
+    for (const u of ['/auditoria', '/auditoria?pessoa=3&de=2027-01-01', '/auditoria?pagina=2&ate_id=90'])
+      expect(enderecoDaAuditoria(lerFiltroDaAuditoria(Object.fromEntries(new URL(u, 'http://x').searchParams)))).toBe(u);
+  });
+  it('a demonstração filtra e pagina como a API', async () => {
+    const demo = new DadosDeDemonstracao();
+    const { itens } = await demo.auditoria({ limite: 500 });
+    demo.anotar('x', 'GET', '/agenda', 200);
+    const segunda = await demo.auditoria({ limite: 5, deslocamento: 5, ate_id: itens[0]!.id });
+    expect(segunda.itens).toEqual(itens.slice(5, 10));
+    const dele = await demo.auditoria({ limite: 500, usuario: 'julia@clinica-aurora.example' });
+    expect(dele.itens).toEqual(itens.filter((x) => x.usuario.startsWith('julia')));
+  });
   it('a demonstração anota quem fez o quê, inclusive o que falhou', async () => {
     const demo = new DadosDeDemonstracao();
     const d = anotando(demo, 'ana@x.example');
     await d.pausar('5561900000101');
     await d.cancelar('nao-existe').catch(() => {});
-    const { itens } = await demo.auditoria(2);
+    const { itens } = await demo.auditoria({ limite: 2 });
     expect(itens.map((i) => [i.usuario, i.metodo, i.rota, i.status])).toEqual([['ana@x.example', 'POST', '/gestao/v1/consultas/x/cancelar', 404], ['ana@x.example', 'POST', '/gestao/v1/conversas/5561900000101/pausar', 200]]);
-    expect((await demo.auditoria(500)).itens.map((i) => i.criado_em)).toEqual((await demo.auditoria(500)).itens.map((i) => i.criado_em).toSorted().toReversed());
+    expect((await demo.auditoria({ limite: 500 })).itens.map((i) => i.criado_em)).toEqual((await demo.auditoria({ limite: 500 })).itens.map((i) => i.criado_em).toSorted().toReversed());
   });
 });
 

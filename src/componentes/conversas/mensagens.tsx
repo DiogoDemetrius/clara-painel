@@ -44,7 +44,7 @@ export function Mensagens({ turnos, hoje }: { turnos: Turno[]; hoje: string }) {
                     {comNegrito(t.clara.trim()).map((x, n) => (n % 2 ? <strong key={n} className="font-semibold">{x}</strong> : <Fragment key={n}>{x}</Fragment>))}
                   </div>
                 )}
-                <time dateTime={t.em} className={cn('text-legenda text-suave', t.clara.trim() ? 'justify-self-end' : '')}>{horaDe(t.em)}</time>
+                <time dateTime={t.em} className={cn('text-legenda text-suave', t.clara.trim() ? 'justify-self-end' : '')}>{horaDe(t.em)}{!t.clara.trim() && ', com a Clara pausada'}</time>
               </li>
             ))}
           </ol>

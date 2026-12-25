@@ -15,14 +15,29 @@ test('alertas e auditoria não mandam dado de paciente ao navegador', async ({ p
   await page.getByRole('button', { name: 'Só mudanças' }).click();
   await expect(page.getByText('Abriu uma conversa')).toHaveCount(0);
   await expect(page.getByRole('listitem').filter({ hasText: 'Cancelou uma consulta' })).toContainText('Não concluído');
-  await page.getByLabel('Pessoa').selectOption('bia@testes.example');
+  await page.getByRole('button', { name: 'Tudo' }).click();
+  await page.getByLabel('Pessoa').selectOption({ label: 'Nina' });
   await expect(page.locator('main').getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByText('Viu a auditoria')).toBeVisible();
+  expect(page.url()).not.toContain('adm@');
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await expect(page).toHaveURL(`${REAL}/auditoria`);
+
+  // Registros novos chegam entre uma página e outra, e nada se repete nem some.
+  await page.getByLabel('De', { exact: true }).fill('2026-12-01');
+  await expect(page.locator('main').getByRole('listitem')).toHaveCount(500);
+  const ultimo = await page.locator('main').getByRole('listitem').last().innerText();
+  await page.getByRole('link', { name: 'Mais antigos' }).click();
+  await expect(page.getByText('Página 2')).toBeVisible();
+  const numero = (x: string) => Number(/nº (\d+)/.exec(x)![1]);
+  expect(numero(await page.locator('main').getByRole('listitem').first().innerText())).toBe(numero(ultimo) - 1);
+  await expect(page.getByRole('link', { name: 'Mais antigos' })).toHaveCount(0);
 
   html.push(await (await page.goto(`${REAL}/alertas`))!.text());
   await expect(page.getByRole('heading', { name: 'Uma mensagem não foi enviada' })).toBeVisible();
   await page.getByText('Detalhe técnico').first().click();
   await expect(page.getByText('numero •••4444 recusado')).toBeVisible();
-  for (const h of html) { expect(h.length).toBeGreaterThan(1000); expect(h).not.toMatch(/6190000\D?4444|Souza/); }
+  for (const h of html) { expect(h.length).toBeGreaterThan(1000); expect(h).not.toMatch(/6190000\D?4444|Quintanilh/); }
 });
 
 test('recepção não entra em alertas nem auditoria', async ({ page }) => {

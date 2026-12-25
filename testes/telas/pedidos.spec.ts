@@ -51,7 +51,7 @@ test('exclui ligado ao pedido, com falhas no caminho, e atende com nota', async 
   await expect(pedido(3)).toHaveCount(0);
   await page.getByRole('link', { name: 'Atendidos' }).click();
   await expect(pedido(3)).toContainText('Lia: Cópia enviada');
-  await expect(pedido(1)).toContainText('Lia: Dados excluídos pelo painel. 1 consulta futura cancelada e 1 troca de mensagens apagada.');
+  await expect(pedido(1)).toContainText('Lia: Dados excluídos pelo painel. 1 consulta futura cancelada, 2 passadas sem o nome na agenda e 1 troca de mensagens apagada.');
 });
 
 test('exclui a partir da conversa e volta para a lista', async ({ page }) => {
@@ -70,6 +70,22 @@ test('exclui a partir da conversa e volta para a lista', async ({ page }) => {
   await expect(page.getByText('Dados excluídos', { exact: true })).toBeVisible();
   await busca.fill('Nair');
   await expect(page.getByRole('heading', { name: 'Não achei ninguém' })).toBeVisible();
+});
+
+test('corrige o nome a partir do pedido e atende', async ({ page }) => {
+  await abrirDemo(page, '/pedidos', 'recepção');
+  const pedido = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Correção de dados' });
+  await pedido.getByRole('button', { name: 'Corrigir nome' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Corrigir nome' });
+  await dialogo.getByRole('button', { name: 'Salvar' }).click();
+  await expect(dialogo.getByRole('alert')).toContainText('continua igual');
+  const nome = `${await dialogo.getByLabel('Nome do paciente').inputValue()} Lima`;
+  await dialogo.getByLabel('Nome do paciente').fill(nome);
+  await dialogo.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Nome corrigido')).toBeVisible();
+  await expect(pedido).toContainText(nome);
+  await pedido.getByRole('link', { name: 'Ver conversa' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: nome })).toBeVisible();
 });
 
 test('pedidos fora do ar', async ({ page }) => {

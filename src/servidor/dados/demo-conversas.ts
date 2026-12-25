@@ -54,9 +54,10 @@ const ASSUNTOS: ((n: string) => Par[])[] = [
 ];
 export const falasDoAssunto = (nome: string, i: number, fim: number) => ate(fim, ASSUNTOS[i % ASSUNTOS.length]!(primeiro(nome)));
 
+/** Resposta vazia: chegou depois da pausa, e a equipe responde pelo celular. */
 const PESSOA: Par[][] = [
-  [['Oi, o recibo da minha última consulta veio com o CPF errado', 'Poxa, sinto muito por isso. Isso é com a recepção, que consegue corrigir o recibo. Posso passar a conversa para a equipe?'], ['Pode sim, por favor', 'Pronto! A equipe já foi avisada e vai continuar o atendimento por aqui.']],
-  [['Bom dia, eu queria falar com uma pessoa', 'Bom dia! Claro. Já avisei a equipe, que vai continuar o atendimento por aqui.']],
+  [['Oi, o recibo da minha última consulta veio com o CPF errado', 'Poxa, sinto muito por isso. Isso é com a recepção, que consegue corrigir o recibo. Posso passar a conversa para a equipe?'], ['Pode sim, por favor', 'Pronto! A equipe já foi avisada e vai continuar o atendimento por aqui.'], ['Obrigada! O CPF certo está no meu cadastro', '']],
+  [['Bom dia, eu queria falar com uma pessoa', 'Bom dia! Claro. Já avisei a equipe, que vai continuar o atendimento por aqui.'], ['Tá bom, fico no aguardo', '']],
   [['Preciso de um relatório médico pra entregar no trabalho até amanhã', 'Entendi, e tem prazo curto. Quem cuida dos relatórios é a equipe da recepção. Já avisei, e eles vão continuar o atendimento por aqui.']],
 ];
 export const falasComPessoa = (i: number, fim: number) => ate(fim, PESSOA[i % PESSOA.length]!);
