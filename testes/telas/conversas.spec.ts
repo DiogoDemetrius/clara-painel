@@ -85,3 +85,13 @@ test('clínica sem conversas e sem login', async ({ page }) => {
   await page.goto(`${REAL}/conversas`);
   await expect(page.getByRole('heading', { name: 'Nenhuma conversa ainda' })).toBeVisible();
 });
+
+test('com a conversa pausada, a mensagem sem resposta diz que a equipe atende', async ({ page }) => {
+  await abrirDemo(page, '/conversas');
+  await buscar(page, 'Denise Carvalho');
+  await item(page, 'Denise Carvalho').click();
+  const ultima = page.getByRole('region', { name: 'Mensagens' }).getByRole('listitem').last();
+  await expect(ultima).toContainText('O CPF certo está no meu cadastro');
+  await expect(ultima).toContainText('Equipe atendendo pelo celular');
+  await expect(ultima).not.toContainText('Clara:');
+});

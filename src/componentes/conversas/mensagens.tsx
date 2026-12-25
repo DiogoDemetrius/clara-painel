@@ -1,6 +1,6 @@
 'use client';
 
-import { BellRing, Paperclip } from 'lucide-react';
+import { BellRing, Paperclip, Smartphone } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
 import { horaDe, nomeDoDia } from '@/dominio/agenda';
 import { comNegrito, ehLembrete, MAX_TURNOS, partesDaMensagem, type Turno, turnosPorDia } from '@/dominio/conversas';
@@ -38,13 +38,15 @@ export function Mensagens({ turnos, hoje }: { turnos: Turno[]; hoje: string }) {
                       : <span key={n} className="block">{p.texto}</span>)}
                   </div>
                 )}
-                {t.clara.trim() && (
+                {t.clara.trim() ? (
                   <div className={cn(balao, 'justify-self-end rounded-br-[4px] bg-acao-suave')}>
                     <span className="sr-only">Clara: </span>
                     {comNegrito(t.clara.trim()).map((x, n) => (n % 2 ? <strong key={n} className="font-semibold">{x}</strong> : <Fragment key={n}>{x}</Fragment>))}
                   </div>
+                ) : (
+                  <p className="flex items-center gap-1.5 justify-self-end text-legenda text-suave"><Smartphone className="size-3.5 shrink-0" aria-hidden />Equipe atendendo pelo celular</p>
                 )}
-                <time dateTime={t.em} className={cn('text-legenda text-suave', t.clara.trim() ? 'justify-self-end' : '')}>{horaDe(t.em)}{!t.clara.trim() && ', com a Clara pausada'}</time>
+                <time dateTime={t.em} className="justify-self-end text-legenda text-suave">{horaDe(t.em)}</time>
               </li>
             ))}
           </ol>
