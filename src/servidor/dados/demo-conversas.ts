@@ -1,5 +1,6 @@
 import { type Consulta, dataDe, diaPorExtenso, horaDe } from '@/dominio/agenda';
 import { type Medico, nomeDoMedico } from '@/dominio/clinica';
+import type { TipoDePedido } from '@/dominio/conversas';
 
 // Conversas inventadas, no jeito de falar da Clara. Combinam com a agenda da demonstração.
 export type Fala = { em: number; paciente: string; clara: string };
@@ -60,10 +61,15 @@ const PESSOA: Par[][] = [
 ];
 export const falasComPessoa = (i: number, fim: number) => ate(fim, PESSOA[i % PESSOA.length]!);
 
-export const falasDaExclusao = (nome: string, fim: number) => ate(fim, [
-  ['Oi! Mudei de cidade e não vou mais me consultar aí. Quero que apaguem os meus dados', `Certo, ${primeiro(nome)}. Registrei o seu pedido de exclusão, e a clínica vai responder em até 15 dias.`],
-  ['Valeu', 'Por nada! Desejo tudo de bom na cidade nova.'],
-]);
+const REGISTRADO = 'e a clínica vai responder em até 15 dias.';
+const PEDIDOS: Record<TipoDePedido, (n: string) => Par[]> = {
+  exclusao: (n) => [['Oi! Mudei de cidade e não vou mais me consultar aí. Quero que apaguem os meus dados', `Certo, ${n}. Registrei o seu pedido de exclusão, ${REGISTRADO}`], ['Valeu', 'Por nada! Desejo tudo de bom na cidade nova.']],
+  acesso: (n) => [['Bom dia. Queria saber que dados meus vocês guardam', `Bom dia, ${n}! Registrei o seu pedido para ver os dados, ${REGISTRADO}`]],
+  correcao: (n) => [['Oi, meu sobrenome tá escrito errado no cadastro de vocês', `Obrigada por avisar, ${n}. Registrei o pedido de correção, ${REGISTRADO}`]],
+  revogar_consentimento: (n) => [['Não quero mais que guardem o resumo das conversas', `Tudo bem, ${n}. Já parei de guardar, e isso vale a partir de agora. O pedido também ficou registrado para a clínica.`]],
+  outro: (n) => [['Tenho uma dúvida sobre os meus dados', `Claro, ${n}. Registrei a sua dúvida, ${REGISTRADO}`]],
+};
+export const falasDoPedido = (nome: string, tipo: TipoDePedido, fim: number) => ate(fim, PEDIDOS[tipo](primeiro(nome)));
 
 /** Quem ainda não disse o nome. */
 export const DESCONHECIDOS: { telefone: string; minutosAtras: number; pares: (clinica: string) => Par[] }[] = [

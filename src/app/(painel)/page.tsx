@@ -101,10 +101,10 @@ export default async function Resumo() {
             {abertos.slice(0, 3).map((p) => {
               const t = textoDoPrazo(p.prazo, hoje);
               return (
-                <div key={p.id} className={cn('rounded-g px-4 py-3.5', t.dias <= 3 ? 'bg-alerta-suave text-alerta' : 'border border-linha bg-superficie')}>
-                  <p className="font-semibold">{TEXTO_DO_PEDIDO[p.tipo]}</p>
-                  <p>{t.texto}. Responder até {diaPorExtenso(p.prazo)}.</p>
-                </div>
+                <Link key={p.id} href="/pedidos" className={cn('flex items-center gap-3 rounded-g px-4 py-3.5', t.dias <= 3 ? 'bg-alerta-suave text-alerta' : 'border border-linha bg-superficie transition-colors hover:bg-rebaixo')}>
+                  <span className="flex-1"><span className="block font-semibold">{TEXTO_DO_PEDIDO[p.tipo]}</span>{t.texto}. Responder até {diaPorExtenso(p.prazo)}.</span>
+                  <ArrowRight className="size-4 shrink-0" aria-hidden />
+                </Link>
               );
             })}
             {ra.aguardando > 0 && (

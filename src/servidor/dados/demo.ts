@@ -2,9 +2,9 @@ import type { Clinica, Expediente, Medico } from '@/dominio/clinica';
 import {
   type Bloqueio, type Consulta, dataDe, diaDaSemana, diaPorExtenso, expedienteNoDia, horaDe, instanteNaClinica, naClinica, paraHora, paraMinutos, type Presenca, somarDias,
 } from '@/dominio/agenda';
-import type { Conversa, ConversaCompleta } from '@/dominio/conversas';
+import type { Conversa, ConversaCompleta, Pedido, TipoDePedido } from '@/dominio/conversas';
 import { mesmoTelefone } from '@/dominio/telefone';
-import { DESCONHECIDOS, type Fala, falasComPessoa, falasDaExclusao, falasDaMarcacao, falasDoAssunto, falasDoDesconhecido, falasDoLembrete, motivoDe } from './demo-conversas';
+import { DESCONHECIDOS, type Fala, falasComPessoa, falasDaMarcacao, falasDoAssunto, falasDoDesconhecido, falasDoLembrete, falasDoPedido, motivoDe } from './demo-conversas';
 import { ErroDaApi } from './erros';
 import type { FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
 
@@ -55,8 +55,14 @@ const INTERVALO = 10;
 const HORA = 3_600_000;
 /** Quem pediu para falar com uma pessoa, e há quantos minutos. */
 const COM_A_EQUIPE = [[20, 35], [36, 10], [15, 20]] as const;
-const PEDIU_EXCLUSAO = 41;
-const DIAS_DO_PEDIDO = 13;
+/** Pedidos LGPD: paciente, tipo, há quantos dias e, se já atendido, a resposta. */
+const PEDIDOS: { i: number; tipo: TipoDePedido; dias: number; detalhe: string; atendido?: { dias: number; por: string; nota: string } }[] = [
+  { i: 41, tipo: 'exclusao', dias: 13, detalhe: 'Mudou de cidade e pediu para apagar os dados.' },
+  { i: 47, tipo: 'acesso', dias: 6, detalhe: 'Quer saber quais dados a clínica guarda.' },
+  { i: 53, tipo: 'correcao', dias: 2, detalhe: 'O sobrenome está escrito errado no cadastro.' },
+  { i: 56, tipo: 'revogar_consentimento', dias: 20, detalhe: 'Não quer mais que guardem o resumo do atendimento.', atendido: { dias: 18, por: 'renata@clinica-aurora.example', nota: 'Respondido pelo celular da clínica no mesmo dia.' } },
+  { i: 44, tipo: 'acesso', dias: 34, detalhe: 'Pediu uma cópia dos dados do cadastro.', atendido: { dias: 29, por: 'marcelo@clinica-aurora.example', nota: 'Cópia enviada pelo celular da clínica.' } },
+];
 
 type Interna = Consulta & { /** Sorteio fixo da consulta. */ sorte: number };
 
@@ -78,11 +84,18 @@ export class DadosDeDemonstracao implements FonteDeDados {
   private readonly nomes = new Map(PACIENTES.map((p) => [p.telefone, p.nome]));
   private readonly pausas = new Map<string, number>();
   private falas?: Map<string, Fala[]>;
+  private readonly excluidos = new Set<string>();
+  private readonly registros: Pedido[];
   private readonly agora: () => number;
   private seq = 0;
 
   constructor(agora: () => number = agoraDaDemonstracao) {
     this.agora = agora;
+    const ha = (dias: number) => this.iso(agora() - dias * 24 * HORA);
+    this.registros = PEDIDOS.map((p, n) => ({
+      id: PEDIDOS.length - n, telefone: PACIENTES[p.i]!.telefone, tipo: p.tipo, detalhe: p.detalhe, criado_em: ha(p.dias), prazo: somarDias(dataDe(ha(p.dias)), 15),
+      atendido_em: p.atendido ? ha(p.atendido.dias) : null, atendido_por: p.atendido?.por ?? null, nota: p.atendido?.nota ?? null,
+    }));
     for (const [i, min] of COM_A_EQUIPE) this.pausas.set(PACIENTES[i]!.telefone, agora() + (CLINICA.pausa_automatica_minutos - min) * 60_000);
   }
 
@@ -206,14 +219,22 @@ export class DadosDeDemonstracao implements FonteDeDados {
   async liberar(telefone: string) {
     this.pausas.delete(this.telefoneDe(telefone));
   }
-  async pedidos() {
-    const criado = this.agora() - DIAS_DO_PEDIDO * 24 * HORA;
-    return {
-      itens: [{
-        id: 1, telefone: PACIENTES[PEDIU_EXCLUSAO]!.telefone, tipo: 'exclusao' as const, detalhe: 'Mudou de cidade e pediu para apagar os dados.',
-        criado_em: this.iso(criado), prazo: somarDias(naClinica(criado, CLINICA.fuso).data, 15), atendido_em: null, atendido_por: null, nota: null,
-      }],
-    };
+  async pedidos(todos = false) {
+    return { itens: this.registros.filter((p) => todos || !p.atendido_em).map((p) => ({ ...p })) };
+  }
+  async atender(id: number, nota: string, por: string) {
+    const p = this.registros.find((x) => x.id === id && !x.atendido_em) ?? recusar('pedido_nao_encontrado', 'Pedido não encontrado ou já atendido.', 404);
+    Object.assign(p, { atendido_em: this.iso(this.agora()), atendido_por: por, nota: nota.trim() || null });
+  }
+  async excluirPaciente(digitado: string) {
+    const telefone = this.telefoneDe(digitado);
+    const mensagens = this.historico().get(telefone)?.length ?? 0;
+    const futuras = this.doPaciente(telefone).consultas.filter((c) => c.status !== 'cancelada' && Date.parse(c.inicio) > this.agora());
+    this.excluidos.add(telefone);
+    for (const [id, c] of this.consultas) if (c.paciente.telefone === telefone) this.consultas.delete(id);
+    this.falas!.delete(telefone);
+    this.pausas.delete(telefone);
+    return { consultas_canceladas: futuras.length, mensagens_apagadas: mensagens, cadastro_apagado: this.nomes.delete(telefone) };
   }
 
   private telefoneDe(digitado: string) {
@@ -241,9 +262,10 @@ export class DadosDeDemonstracao implements FonteDeDados {
     const falas = new Map<string, Fala[]>();
     PACIENTES.forEach(({ telefone, nome }, i) => {
       const comEquipe = COM_A_EQUIPE.find(([x]) => x === i);
-      if (i === PEDIU_EXCLUSAO) return falas.set(telefone, falasDaExclusao(nome, agora - DIAS_DO_PEDIDO * 24 * HORA));
       const { proxima: c } = this.doPaciente(telefone);
       const medico = c && this.medico(c.medico_id);
+      const pedido = PEDIDOS.find((p) => p.i === i);
+      if (pedido) return falas.set(telefone, falasDoPedido(nome, pedido.tipo, agora - pedido.dias * 24 * HORA));
       const f = c && medico ? [...falasDaMarcacao(nome, i, CLINICA.nome, medico, c), ...falasDoLembrete(nome, i, CLINICA.nome, medico, c)] : [];
       if (comEquipe) f.push(...falasComPessoa(i, agora - comEquipe[1] * 60_000));
       else if (i % 3 || !f.length) f.push(...falasDoAssunto(nome, i, agora - (i * 47 + 8) * 60_000));
@@ -329,7 +351,9 @@ export class DadosDeDemonstracao implements FonteDeDados {
         for (const h of this.quadros(m, data)) {
           const id = `demo-${m.id}-${h.inicio.slice(0, 16)}`;
           if (sorteio(`vaga ${id}`) > ocupacao || this.ocupado(m.id, h)) continue;
-          const c = this.nova(id, m.id, PACIENTES[paciente++ % PACIENTES.length]!.telefone, h);
+          const { telefone } = PACIENTES[paciente++ % PACIENTES.length]!;
+          if (this.excluidos.has(telefone)) continue;
+          const c = this.nova(id, m.id, telefone, h);
           const inicio = Date.parse(h.inicio);
           const lembrete = inicio - CLINICA.lembretes.horas_antes * HORA;
           c.sorte = sorteio(`estado ${id}`);

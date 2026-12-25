@@ -75,3 +75,14 @@ export function Selecao({ rotulo, className, children, ...p }: ComponentProps<'s
     </div>
   );
 }
+
+export function TextoLongo({ rotulo, ajuda, className, ...p }: ComponentProps<'textarea'> & { rotulo: string; ajuda?: string }) {
+  const id = useId();
+  return (
+    <div className={cn('grid grid-cols-1 content-start gap-1.5', className)}>
+      <label htmlFor={id} className="text-corpo font-medium">{rotulo}</label>
+      <textarea id={id} rows={3} aria-describedby={ajuda ? `${id}-nota` : undefined} className={cn(estilo, 'h-auto resize-y py-2.5')} {...p} />
+      {ajuda && <p id={`${id}-nota`} className="text-legenda text-suave">{ajuda}</p>}
+    </div>
+  );
+}

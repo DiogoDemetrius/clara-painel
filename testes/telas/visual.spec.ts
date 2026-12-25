@@ -17,6 +17,10 @@ const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown>
   { nome: 'conversa', rota: '/conversas', abrir: (p) => abrirConversa(p, 'Teresa Nogueira') },
   { nome: 'conversa-pausada', rota: '/conversas', abrir: (p) => abrirConversa(p, 'Denise Carvalho') },
   { nome: 'conversa-dados', rota: '/conversas', abrir: async (p) => { await abrirConversa(p, 'Bento Macedo'); const b = p.getByRole('button', { name: 'Dados do paciente' }); if (await b.isVisible()) await b.click(); } },
+  { nome: 'pedidos', rota: '/pedidos' },
+  { nome: 'pedidos-atendidos', rota: '/pedidos?ver=atendidos' },
+  { nome: 'pedidos-atender', rota: '/pedidos', abrir: (p) => p.getByRole('listitem', { name: /^Acesso/ }).getByRole('button', { name: 'Marcar como atendido' }).click() },
+  { nome: 'pedidos-excluir', rota: '/pedidos', abrir: async (p) => { await p.getByRole('button', { name: 'Excluir dados' }).click(); await p.getByLabel('Já respondi ao paciente').check(); await p.getByLabel(/4 últimos números/).fill('0634'); } },
   { nome: 'equipe', rota: '/equipe' },
   { nome: 'equipe-nova', rota: '/equipe', abrir: (p) => p.getByRole('button', { name: 'Nova pessoa' }).click() },
   { nome: 'conta', rota: '/', abrir: (p) => p.getByRole('button', { name: /^Conta de/ }).click() },
@@ -45,6 +49,9 @@ async function conferir(page: Page, arquivo: string) {
     expect(Math.max(...topos) - Math.min(...topos), 'topo em uma linha').toBeLessThan(6);
     if (!arquivo.includes('celular')) await expect(page.getByText('Remarcada, aguardando')).toBeInViewport();
   }
+  // O prazo cabe inteiro na faixa.
+  if (arquivo.startsWith('pedidos-computador') || arquivo.startsWith('pedidos-celular'))
+    expect(await page.getByText(/^(Vence|até )/).evaluateAll((e) => e.filter((x) => x.scrollWidth > x.clientWidth || x.getBoundingClientRect().right > x.parentElement!.getBoundingClientRect().right).length), 'prazo cortado').toBe(0);
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
 }

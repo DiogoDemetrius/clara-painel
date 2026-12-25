@@ -1,18 +1,11 @@
 'use server';
 
 import { z } from 'zod';
-import { normalizarTelefone } from '@/dominio/telefone';
-import { comSessao } from '@/servidor/acao';
+import { comSessao, lerTelefone } from '@/servidor/acao';
 import { clinica, referencias } from '@/servidor/contexto';
-import { ErroDaApi } from '@/servidor/dados/erros';
 import { comReferencia } from '@/servidor/conversas';
 
 const filtro = z.object({ busca: z.string().trim().max(80), pausadas: z.boolean(), limite: z.number().int().min(1).max(200) });
-function lerTelefone(v: unknown) {
-  const t = typeof v === 'string' && v.length <= 40 ? normalizarTelefone(v) : undefined;
-  if (!t) throw new ErroDaApi('telefone_invalido', 'Não reconheci esse telefone.', 400);
-  return t;
-}
 
 /** A busca vem por ação, e não pelo endereço: o termo costuma ser o nome de um paciente. */
 export async function listarConversas(entrada: z.input<typeof filtro>) {

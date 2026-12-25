@@ -18,9 +18,18 @@ export async function criarSenha(p: Page, provisoria: string, nova: string) {
   await p.getByLabel('Repita a senha nova').fill(nova);
   await p.getByRole('button', { name: 'Salvar senha' }).click();
 }
+type Cookies = Awaited<ReturnType<ReturnType<Page['context']>['cookies']>>;
+const sessoes = new Map<string, Cookies>();
+/** Entra uma vez por perfil e reaproveita a sessão. Se ela foi encerrada, entra de novo. */
 export async function abrirDemo(p: Page, rota = '/', perfil = 'administrador') {
-  await p.goto(`${DEMO}/entrar`);
+  const guardada = sessoes.get(perfil);
+  if (guardada) {
+    await p.context().addCookies(guardada);
+    await p.goto(DEMO + rota);
+    if (!new URL(p.url()).pathname.startsWith('/entrar')) return;
+  } else await p.goto(`${DEMO}/entrar`);
   await p.getByRole('button', { name: `Entrar como ${perfil}` }).click();
   await p.waitForURL(`${DEMO}/`);
+  sessoes.set(perfil, await p.context().cookies());
   if (rota !== '/') await p.goto(DEMO + rota);
 }

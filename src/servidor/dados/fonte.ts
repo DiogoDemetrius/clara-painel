@@ -1,6 +1,6 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
-import type { Conversa, ConversaCompleta, Pedido } from '@/dominio/conversas';
+import type { Conversa, ConversaCompleta, Exclusao, Pedido } from '@/dominio/conversas';
 
 export type NovaConsulta = { telefone: string; nome: string; medico_id: string; inicio: string };
 export type NovoBloqueio = { titulo: string; medico_id: string | null; dia_inteiro: boolean; inicio: string; fim: string };
@@ -23,5 +23,10 @@ export interface FonteDeDados {
   conversa(telefone: string): Promise<ConversaCompleta>;
   pausar(telefone: string): Promise<unknown>;
   liberar(telefone: string): Promise<unknown>;
-  pedidos(): Promise<{ itens: Pedido[] }>;
+  /** Só os abertos, ou todos. */
+  pedidos(todos?: boolean): Promise<{ itens: Pedido[] }>;
+  /** `por` só é usado na demonstração: a API sabe quem é pelo cabeçalho. */
+  atender(id: number, nota: string, por: string): Promise<unknown>;
+  /** Sem volta: cancela as consultas futuras e apaga cadastro, consultas e conversa. */
+  excluirPaciente(telefone: string): Promise<Exclusao>;
 }

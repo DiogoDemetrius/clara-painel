@@ -9,6 +9,11 @@ const CLINICA = {
   medicos: [{ id: 'principal', nome: '', especialidade: 'Nutrologia', duracao_minutos: 40, horarios: { seg: e, ter: e, qua: e, qui: e, sex: e, sab: null, dom: null } }],
 };
 let pego = false;
+// Pedidos LGPD só para quem testa essa tela; para os outros, a rota fica fora do ar.
+const pedido = (id: number, tipo: string, final: string) => ({ id, tipo, telefone: `+556190000${final}`, detalhe: `Pedido ${id}`, criado_em: '2027-01-04T09:00:00.000-03:00', prazo: '2027-01-19', atendido_em: null as string | null, atendido_por: null as string | null, nota: null as string | null });
+const PEDIDOS = [pedido(1, 'exclusao', '1111'), pedido(2, 'exclusao', '2222'), pedido(3, 'acesso', '3333')];
+const excluidos = new Set<string>();
+let falhou = false;
 createServer((req, res) => {
   const responder = (status: number, corpo: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(corpo));
   if (req.url === '/pronta') return responder(200, {});
@@ -21,6 +26,30 @@ createServer((req, res) => {
   if (rota.pathname === '/gestao/v1/horarios')
     return responder(200, { data, horarios: ['09:00', '10:00', '11:00'].filter((h) => !(pego && h === '09:00')).map((h) => ({ inicio: `${data}T${h}:00.000-03:00`, rotulo: h })) });
   if (rota.pathname === '/gestao/v1/conversas') return responder(200, { itens: [] });
+  if (req.headers['x-gestao-usuario'] === 'lgpd@testes.example') {
+    const [, , , recurso, id] = rota.pathname.split('/');
+    if (recurso === 'privacidade' && req.method === 'GET') return responder(200, { itens: PEDIDOS.filter((p) => !p.atendido_em || rota.searchParams.get('abertos') === 'false') });
+    if (recurso === 'conversas' && id) {
+      if (excluidos.has(id)) return responder(404, { codigo: 'conversa_nao_encontrada', mensagem: 'Nada registrado para esse telefone.' });
+      return responder(200, { telefone: `+${id}`, paciente: null, pausada: false, pausada_ate: null, turnos: [{ paciente: 'Oi', clara: 'Oi!', em: '2027-01-04T09:00:00.000-03:00' }], consultas: [] });
+    }
+    if (recurso === 'pacientes' && req.method === 'DELETE') {
+      // A primeira tentativa cai no meio, como quando o Google Agenda não responde.
+      if (!falhou) { falhou = true; return responder(502, { codigo: 'falha_na_agenda', mensagem: 'O Google Agenda não respondeu.' }); }
+      excluidos.add(id!);
+      return responder(200, { consultas_canceladas: 1, mensagens_apagadas: 1, cadastro_apagado: true });
+    }
+    if (recurso === 'privacidade' && req.method === 'POST') {
+      let corpo = '';
+      return void req.on('data', (x) => (corpo += x)).on('end', () => {
+        const p = PEDIDOS.find((x) => String(x.id) === id && !x.atendido_em);
+        if (id === '2') return responder(500, { message: 'x' });
+        if (!p) return responder(404, { codigo: 'pedido_nao_encontrado', mensagem: 'Pedido não encontrado ou já atendido.' });
+        Object.assign(p, { atendido_em: '2027-01-05T09:00:00.000-03:00', atendido_por: 'lgpd@testes.example', nota: JSON.parse(corpo).nota });
+        responder(200, { ok: true });
+      });
+    }
+  }
   if (rota.pathname === '/gestao/v1/privacidade') return responder(500, { message: 'x' });
   if (req.method === 'POST' && rota.pathname === '/gestao/v1/consultas') {
     // O primeiro pedido perde a corrida pelo horário; os outros passam.

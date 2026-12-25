@@ -89,6 +89,22 @@ export const TEXTO_DO_PEDIDO: Record<TipoDePedido, string> = {
   outro: 'Outro pedido',
 };
 
+export type Exclusao = { consultas_canceladas: number; mensagens_apagadas: number; cadastro_apagado: boolean };
+/** O que a recepção precisa fazer em cada pedido. */
+export const ORIENTACAO: Record<TipoDePedido, string> = {
+  acesso: 'Envie ao paciente os dados que a clínica tem dele. O cadastro e as mensagens estão na conversa.',
+  correcao: 'Corrija o que ele apontou e avise que foi feito.',
+  exclusao: 'Avise o paciente e só depois exclua os dados.',
+  revogar_consentimento: 'A Clara já parou de guardar o resumo do atendimento. Falta só responder ao paciente.',
+  outro: 'Leia o pedido e responda ao paciente.',
+};
+export const MAX_NOTA = 500;
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+export const trocas = (n: number) => contar(n, 'troca de mensagens', 'trocas de mensagens');
+export const notaDaExclusao = (e: Exclusao) =>
+  `Dados excluídos pelo painel. ${contar(e.consultas_canceladas, 'consulta futura cancelada', 'consultas futuras canceladas')} e ${trocas(e.mensagens_apagadas)} ${e.mensagens_apagadas === 1 ? 'apagada' : 'apagadas'}.`;
+export const finalDoTelefone = (telefone: string) => telefone.replace(/\D/g, '').slice(-4);
+
 /** "Vence hoje", "Vence em 2 dias", "Venceu há 1 dia" */
 export function textoDoPrazo(prazo: string, hoje: string) {
   const dias = Math.round((Date.parse(`${prazo}T00:00:00Z`) - Date.parse(`${hoje}T00:00:00Z`)) / 86_400_000);

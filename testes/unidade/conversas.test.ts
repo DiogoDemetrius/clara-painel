@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { instanteNaClinica } from '@/dominio/agenda';
-import { comNegrito, ehLembrete, partesDaMensagem, pausadaAgora, quandoNaLista, turnosPorDia } from '@/dominio/conversas';
+import { comNegrito, ehLembrete, finalDoTelefone, notaDaExclusao, partesDaMensagem, pausadaAgora, quandoNaLista, turnosPorDia } from '@/dominio/conversas';
 import { DadosDeDemonstracao } from '@/servidor/dados/demo';
 import { criarReferencias } from '@/servidor/referencia';
 
@@ -75,5 +75,34 @@ describe('conversas da demonstração', () => {
     await d.liberar(telefone);
     expect((await d.conversa(telefone)).pausada).toBe(false);
     await expect(d.conversa('5561988887777')).rejects.toMatchObject({ codigo: 'conversa_nao_encontrada' });
+  });
+});
+
+describe('pedidos LGPD', () => {
+  const agora = Date.parse(instanteNaClinica('2027-01-12', '10:25', 'America/Sao_Paulo'));
+  it('atende com nota e só uma vez', async () => {
+    const d = new DadosDeDemonstracao(() => agora);
+    const { itens } = await d.pedidos();
+    expect(itens.every((p) => !p.atendido_em)).toBe(true);
+    await d.atender(itens[1]!.id, ' Enviado ', 'ana@x.example');
+    expect((await d.pedidos()).itens).toHaveLength(itens.length - 1);
+    expect((await d.pedidos(true)).itens.find((p) => p.id === itens[1]!.id)).toMatchObject({ nota: 'Enviado', atendido_por: 'ana@x.example' });
+    await expect(d.atender(itens[1]!.id, 'x', 'y')).rejects.toMatchObject({ codigo: 'pedido_nao_encontrado' });
+  });
+  it('exclui o paciente de tudo, inclusive dos dias ainda não abertos', async () => {
+    const d = new DadosDeDemonstracao(() => agora);
+    const { telefone } = (await d.conversas({ busca: 'vilela' })).itens[0]!;
+    const antes = await d.conversa(telefone);
+    const futuras = antes.consultas.filter((c) => Date.parse(c.inicio) > agora).length;
+    expect(await d.excluirPaciente(telefone.slice(1))).toEqual({ consultas_canceladas: futuras, mensagens_apagadas: antes.turnos.length, cadastro_apagado: true });
+    await expect(d.conversa(telefone)).rejects.toMatchObject({ codigo: 'conversa_nao_encontrada' });
+    expect((await d.conversas({ busca: 'vilela' })).itens).toEqual([]);
+    const { consultas } = await d.agenda('2027-01-04', '2027-02-12');
+    expect(consultas.length).toBeGreaterThan(200);
+    expect(consultas.filter((c) => c.paciente.telefone === telefone || !c.paciente.nome)).toEqual([]);
+  });
+  it('escreve a nota da exclusão e pega o final do telefone', () => {
+    expect(notaDaExclusao({ consultas_canceladas: 1, mensagens_apagadas: 6, cadastro_apagado: true })).toBe('Dados excluídos pelo painel. 1 consulta futura cancelada e 6 trocas de mensagens apagadas.');
+    expect(finalDoTelefone('+55 61 90000-0634')).toBe('0634');
   });
 });

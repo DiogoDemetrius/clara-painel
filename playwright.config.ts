@@ -11,7 +11,7 @@ export default defineConfig({
   testDir: 'testes/telas',
   timeout: 25_000,
   fullyParallel: true,
-  globalTimeout: 170_000,
+  globalTimeout: 240_000,
   workers: 4,
   reporter: 'list',
   use: { ...chrome, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' },

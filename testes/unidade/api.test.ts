@@ -52,6 +52,10 @@ describe('cliente da API de gestão', () => {
     await api.conversas({ busca: 'ana', pausadas: false, limite: 6 });
     await api.conversa('5561999990142');
     await api.pausar('5561999990142');
-    expect(f.mock.calls.map((x) => String(x[0]).split('/v1')[1])).toEqual(['/agenda?de=2027-01-12&ate=2027-01-12', '/bloqueios/x', '/conversas?busca=ana&limite=6', '/conversas/5561999990142', '/conversas/5561999990142/pausar']);
+    await api.pedidos();
+    await api.pedidos(true);
+    await api.atender(7, 'ok');
+    await api.excluirPaciente('5561999990142');
+    expect(f.mock.calls.map((x) => String(x[0]).split('/v1')[1])).toEqual(['/agenda?de=2027-01-12&ate=2027-01-12', '/bloqueios/x', '/conversas?busca=ana&limite=6', '/conversas/5561999990142', '/conversas/5561999990142/pausar', '/privacidade', '/privacidade?abertos=false', '/privacidade/7/atender', '/pacientes/5561999990142']);
   });
 });
