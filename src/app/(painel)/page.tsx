@@ -3,14 +3,14 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { coresDe, EstadoDaConsulta, Ponto } from '@/componentes/agenda/estado';
 import { cn } from '@/componentes/cn';
-import { BotaoDeLiberar } from '@/componentes/liberar';
+import { BotaoDeLiberar } from '@/componentes/conversas/atendimento';
 import { Cabecalho, EstadoVazio, Recado } from '@/componentes/ui/basicos';
 import { Botao } from '@/componentes/ui/botao';
 import { dataDe, diaPorExtenso, estadoDaConsulta, horaDe, naClinica, nomeDoPaciente, resumoDoDia, somarDias } from '@/dominio/agenda';
 import { dataPorExtenso, nomeDoMedico, saudacao } from '@/dominio/clinica';
 import { TEXTO_DO_PEDIDO, textoDoPrazo } from '@/dominio/conversas';
 import { mostrarTelefone } from '@/dominio/telefone';
-import { agora as relogio, clinica, dados } from '@/servidor/contexto';
+import { agora as relogio, clinica, dados, referencias } from '@/servidor/contexto';
 import { ErroDaApi } from '@/servidor/dados/erros';
 import { exigirSessao } from '@/servidor/sessao';
 
@@ -119,7 +119,7 @@ export default async function Resumo() {
                   const nome = x.nome ?? mostrarTelefone(x.telefone);
                   return (
                     <li key={x.telefone} className="flex items-center gap-3 border-linha py-3 not-first:border-t">
-                      <div className="min-w-0 flex-1"><p className="truncate font-medium">{nome}</p>{x.pausada_ate && <p className="text-legenda text-suave">Conversa pausada até {horaDe(x.pausada_ate)}</p>}</div>
+                      <Link href={`/conversas/${referencias().fechar(x.telefone)}`} scroll={false} className="-m-1 min-w-0 flex-1 rounded-p p-1 hover:bg-rebaixo"><span className="block truncate font-medium">{nome}</span>{x.pausada_ate && <span className="block text-legenda text-suave">Conversa pausada até {horaDe(x.pausada_ate)}</span>}</Link>
                       <BotaoDeLiberar telefone={x.telefone} nome={nome} />
                     </li>
                   );

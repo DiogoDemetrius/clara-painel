@@ -3,7 +3,7 @@
 import { CalendarOff, ChevronDown, ChevronLeft, ChevronRight, Plus, Unplug } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Popover } from 'radix-ui';
-import { useEffect, useOptimistic, useState, useTransition } from 'react';
+import { useOptimistic, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { remarcarConsulta } from '@/app/(painel)/agenda/acoes';
 import {
@@ -15,6 +15,7 @@ import { EstadoVazio } from '../ui/basicos';
 import { Botao } from '../ui/botao';
 import { Calendario } from '../ui/calendario';
 import { Dialogo } from '../ui/dialogo';
+import { useAgora, useReler } from '../tempo';
 import { useAcao } from '../usar-acao';
 import { DetalheDoBloqueio, NovoBloqueio } from './bloqueio';
 import { avisarRemarcada, DetalheDaConsulta } from './detalhe';
@@ -31,20 +32,6 @@ type Janela =
   | { tipo: 'bloquear' }
   | { tipo: 'soltar'; consulta: Consulta; inicio: string };
 type Props = { clinica: Clinica; periodo: Periodo; agenda?: DadosDaAgenda; falha?: string; agora: number; relogioParado: boolean };
-
-const RELER = 120_000;
-
-/** Hora do servidor, para não depender do relógio do computador da recepção. */
-function useAgora(doServidor: number, parado: boolean) {
-  const [lido, setLido] = useState({ base: doServidor, passou: 0 });
-  useEffect(() => {
-    if (parado) return;
-    const inicio = Date.now();
-    const t = setInterval(() => setLido({ base: doServidor, passou: Date.now() - inicio }), 20_000);
-    return () => clearInterval(t);
-  }, [doServidor, parado]);
-  return doServidor + (lido.base === doServidor ? lido.passou : 0);
-}
 
 export function Agenda({ clinica, periodo, agenda, falha, agora: doServidor, relogioParado }: Props) {
   const rota = useRouter();
@@ -67,20 +54,7 @@ export function Agenda({ clinica, periodo, agenda, falha, agora: doServidor, rel
   const verDia = (data: string) => ir({ data });
   const passo = atual.visao === 'dia' ? 1 : 7;
 
-  // A Clara marca consultas enquanto a tela está aberta: relê de tempos em tempos e ao voltar para a aba.
-  const parada = janela !== null;
-  useEffect(() => {
-    if (parada) return;
-    let ultima = Date.now();
-    const reler = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - ultima < RELER / 4) return;
-      ultima = Date.now();
-      rota.refresh();
-    };
-    const t = setInterval(reler, RELER);
-    document.addEventListener('visibilitychange', reler);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', reler); };
-  }, [parada, rota]);
+  useReler(janela !== null);
 
   const semana = atual.visao === 'semana';
   const visiveis = semana ? clinica.medicos.filter((m) => m.id === atual.medicoId) : clinica.medicos.filter((m) => !ocultos.includes(m.id));

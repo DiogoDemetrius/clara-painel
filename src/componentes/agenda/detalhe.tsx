@@ -1,12 +1,14 @@
 'use client';
 
-import { ArrowLeft, Check, Copy, UserCheck, UserX } from 'lucide-react';
+import { ArrowLeft, Check, MessagesSquare, UserCheck, UserX } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import { cancelarConsulta, confirmarConsulta, registrarPresenca, remarcarConsulta } from '@/app/(painel)/agenda/acoes';
+import { enderecoDaConversa } from '@/app/(painel)/conversas/acoes';
 import { type Consulta, dataDe, diaPorExtenso, estadoDaConsulta, horaDe, jaComecou, naClinica, nomeDoPaciente, quandoCurto, textoDoLembrete } from '@/dominio/agenda';
 import { type Clinica, nomeDoMedico } from '@/dominio/clinica';
-import { mostrarTelefone } from '@/dominio/telefone';
+import { CopiarTelefone } from '../telefone';
 import { Recado } from '../ui/basicos';
 import { Botao } from '../ui/botao';
 import { Dialogo } from '../ui/dialogo';
@@ -30,11 +32,12 @@ const Linha = ({ termo, children }: { termo: string; children: ReactNode }) => (
 function Resumo({ consulta: c, clinica, agora, aoFechar, aoRemarcar }: Props & { aoRemarcar: () => void }) {
   const [cancelando, setCancelando] = useState(false);
   const { ocupado, executar } = useAcao();
+  const abrindo = useAcao();
   const medico = clinica.medicos.find((m) => m.id === c.medico_id);
   const estado = estadoDaConsulta(c, agora);
   const comecou = jaComecou(c, agora);
   const hoje = naClinica(agora, clinica.fuso).data;
-  const telefone = mostrarTelefone(c.paciente.telefone);
+  const rota = useRouter();
   const nome = nomeDoPaciente(c.paciente);
   const marcarPresenca = (v: 'compareceu' | 'faltou') => executar(() => registrarPresenca(c.google_event_id, estado === v ? null : v), () => {});
 
@@ -44,15 +47,7 @@ function Resumo({ consulta: c, clinica, agora, aoFechar, aoRemarcar }: Props & {
         aberto
         aoFechar={aoFechar}
         titulo={nome}
-        subtitulo={
-          <button
-            type="button"
-            onClick={() => navigator.clipboard.writeText(telefone).then(() => toast.success('Telefone copiado'), () => toast.error('Não deu para copiar.'))}
-            className="-ml-1 inline-flex items-center gap-1.5 rounded-p px-1 py-0.5 hover:bg-rebaixo hover:text-tinta"
-          >
-            {telefone}<Copy className="size-3.5" aria-label="Copiar telefone" />
-          </button>
-        }
+        subtitulo={<CopiarTelefone telefone={c.paciente.telefone} />}
         rodape={
           <div className="grid gap-2">
             {comecou ? (
@@ -76,7 +71,12 @@ function Resumo({ consulta: c, clinica, agora, aoFechar, aoRemarcar }: Props & {
           </div>
         }
       >
-        <EstadoDaConsulta estado={estado} className="mb-5 font-medium" />
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <EstadoDaConsulta estado={estado} className="font-medium" />
+          <Botao tipo="discreto" className="-mr-3.5" ocupado={abrindo.ocupado} onClick={() => abrindo.executar(() => enderecoDaConversa(c.paciente.telefone), (r) => rota.push(r.rota, { scroll: false }))}>
+            <MessagesSquare aria-hidden />Ver conversa
+          </Botao>
+        </div>
         <dl className="grid gap-3.5">
           <Linha termo="Quando"><span className="block first-letter:uppercase">{diaPorExtenso(dataDe(c.inicio))}</span>{horaDe(c.inicio)} às {horaDe(c.fim)}</Linha>
           <Linha termo="Médico">

@@ -88,10 +88,18 @@ export function quandoCurto(iso: string, hoje: string) {
   return `${dia} às ${horaDe(iso)}`;
 }
 
+const relogios = new Map<string, Intl.DateTimeFormat>();
+/** Criar o formatador é caro; usar é barato. */
+function relogioDe(fuso: string) {
+  let f = relogios.get(fuso);
+  if (!f) relogios.set(fuso, (f = new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })));
+  return f;
+}
+
 /** Data e minutos de um instante no relógio da clínica. */
 export function naClinica(instante: number, fuso: string) {
   const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    relogioDe(fuso)
       .formatToParts(instante)
       .map((x) => [x.type, x.value]),
   );
@@ -124,7 +132,7 @@ export const TEXTO_DO_ESTADO: Record<Estado, string> = {
 export const jaComecou = (c: Pick<Consulta, 'inicio'>, agora: number) => Date.parse(c.inicio) <= agora;
 
 /** A presença só vale depois do início: uma falta remarcada para a frente volta a aguardar. */
-export function estadoDaConsulta(c: Consulta, agora: number): Estado {
+export function estadoDaConsulta(c: Pick<Consulta, 'status' | 'presenca' | 'inicio' | 'confirmada_em'>, agora: number): Estado {
   if (c.status === 'cancelada') return 'cancelada';
   if (c.presenca && jaComecou(c, agora)) return c.presenca;
   if (c.confirmada_em) return 'confirmada';

@@ -1,6 +1,6 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
-import type { Conversa, Pedido } from '@/dominio/conversas';
+import type { Conversa, ConversaCompleta, Pedido } from '@/dominio/conversas';
 
 export type NovaConsulta = { telefone: string; nome: string; medico_id: string; inicio: string };
 export type NovoBloqueio = { titulo: string; medico_id: string | null; dia_inteiro: boolean; inicio: string; fim: string };
@@ -20,6 +20,8 @@ export interface FonteDeDados {
   bloquear(b: NovoBloqueio): Promise<BloqueioCriado>;
   desbloquear(id: string, medicoId: string | null): Promise<unknown>;
   conversas(f: FiltroDeConversas): Promise<{ itens: Conversa[] }>;
+  conversa(telefone: string): Promise<ConversaCompleta>;
+  pausar(telefone: string): Promise<unknown>;
   liberar(telefone: string): Promise<unknown>;
   pedidos(): Promise<{ itens: Pedido[] }>;
 }

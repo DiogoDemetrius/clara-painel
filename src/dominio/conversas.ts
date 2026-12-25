@@ -1,3 +1,5 @@
+import { type Consulta, dataDe, horaDe, somarDias } from './agenda';
+
 export type Conversa = {
   telefone: string;
   nome: string | null;
@@ -8,6 +10,65 @@ export type Conversa = {
   mensagens: number;
   proxima_consulta: string | null;
 };
+export type Turno = { paciente: string; clara: string; em: string };
+export type ConsultaDaConversa = Pick<Consulta, 'google_event_id' | 'inicio' | 'fim' | 'status' | 'medico_id' | 'confirmada_em' | 'presenca'>;
+export type ConversaCompleta = {
+  telefone: string;
+  paciente: {
+    nome: string | null;
+    triagem_status: NonNullable<Conversa['triagem_status']>;
+    triagem_resumo: string | null;
+    consentimento_lgpd_em: string | null;
+    cadastrado_em: string;
+  } | null;
+  pausada: boolean;
+  pausada_ate: string | null;
+  turnos: Turno[];
+  consultas: ConsultaDaConversa[];
+};
+/** A API entrega no máximo isto por conversa. */
+export const MAX_TURNOS = 500;
+
+/** A pausa acaba sozinha, mesmo sem reler a API. */
+export const pausadaAgora = (c: Pick<Conversa, 'pausada' | 'pausada_ate'>, agora: number) => c.pausada && (!c.pausada_ate || Date.parse(c.pausada_ate) > agora);
+
+/** "10:01", "ontem" ou "12/01" */
+export function quandoNaLista(iso: string, hoje: string) {
+  const d = dataDe(iso);
+  return d === hoje ? horaDe(iso) : d === somarDias(hoje, -1) ? 'ontem' : `${d.slice(8)}/${d.slice(5, 7)}`;
+}
+
+export type Parte = { tipo: 'texto' | 'anexo'; texto: string };
+const LEMBRETE = '[lembrete automático da clínica]';
+/** Avisos que a automação escreve para a Clara no lugar do anexo. */
+const AVISOS: [RegExp, string][] = [
+  [/\[O paciente enviou uma foto ou vídeo\.[^\]]*\](?:\nLegenda:)?/g, 'Foto ou vídeo'],
+  [/\[Texto do PDF enviado\]/g, 'PDF'],
+  [/Anexo recebido sem conteúdo processável\.(?: Solicite ao paciente texto ou PDF\.)?/g, 'Anexo que a Clara não conseguiu abrir'],
+];
+export const ehLembrete = (t: Pick<Turno, 'paciente'>) => t.paciente.trim() === LEMBRETE;
+
+/** Separa o que a pessoa escreveu dos avisos de anexo. */
+export function partesDaMensagem(mensagem: string): Parte[] {
+  let partes: Parte[] = [{ tipo: 'texto', texto: mensagem }];
+  for (const [aviso, nome] of AVISOS)
+    partes = partes.flatMap((p) => (p.tipo === 'anexo' ? [p] : p.texto.split(aviso).flatMap((texto, i): Parte[] => [...(i ? [{ tipo: 'anexo' as const, texto: nome }] : []), { tipo: 'texto', texto }])));
+  return partes.map((p) => ({ ...p, texto: p.texto.trim() })).filter((p) => p.texto);
+}
+
+/** O *negrito* do WhatsApp: os trechos de posição ímpar são os destacados. */
+export const comNegrito = (texto: string) => texto.split(/(?<![\p{L}\p{N}*])\*(\S(?:[^*\n]*\S)?)\*(?![\p{L}\p{N}*])/u);
+
+export function turnosPorDia(turnos: Turno[]) {
+  const dias: { data: string; turnos: Turno[] }[] = [];
+  for (const t of turnos) {
+    const data = dataDe(t.em);
+    if (dias.at(-1)?.data === data) dias.at(-1)!.turnos.push(t);
+    else dias.push({ data, turnos: [t] });
+  }
+  return dias;
+}
+
 export type TipoDePedido = 'acesso' | 'correcao' | 'exclusao' | 'revogar_consentimento' | 'outro';
 export type Pedido = {
   id: number;

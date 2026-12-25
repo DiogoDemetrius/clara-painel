@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { instanteNaClinica } from '@/dominio/agenda';
+import { comNegrito, ehLembrete, partesDaMensagem, pausadaAgora, quandoNaLista, turnosPorDia } from '@/dominio/conversas';
+import { DadosDeDemonstracao } from '@/servidor/dados/demo';
+import { criarReferencias } from '@/servidor/referencia';
+
+describe('mensagens', () => {
+  it('troca os avisos internos por um texto para a recepção', () => {
+    const foto = '[O paciente enviou uma foto ou vídeo. Você não vê o conteúdo: não descreva nem avalie. Veja FOTOS E VÍDEOS.]';
+    expect(partesDaMensagem(`Oi\n${foto}\nLegenda: olha isso`)).toEqual([{ tipo: 'texto', texto: 'Oi' }, { tipo: 'anexo', texto: 'Foto ou vídeo' }, { tipo: 'texto', texto: 'olha isso' }]);
+    expect(partesDaMensagem(`${foto}\n${foto}`).map((p) => p.tipo)).toEqual(['anexo', 'anexo']);
+    expect(partesDaMensagem('segue\n\n[Texto do PDF enviado]\nHemograma')).toEqual([{ tipo: 'texto', texto: 'segue' }, { tipo: 'anexo', texto: 'PDF' }, { tipo: 'texto', texto: 'Hemograma' }]);
+    expect(partesDaMensagem('Anexo recebido sem conteúdo processável. Solicite ao paciente texto ou PDF.')).toEqual([{ tipo: 'anexo', texto: 'Anexo que a Clara não conseguiu abrir' }]);
+    expect(partesDaMensagem('tenho [dúvida]')).toEqual([{ tipo: 'texto', texto: 'tenho [dúvida]' }]);
+    expect(ehLembrete({ paciente: '[lembrete automático da clínica]' })).toBe(true);
+  });
+  it('destaca só o negrito do WhatsApp', () => {
+    expect(comNegrito('Tenho *sexta, às 9:00*. Pode?')).toEqual(['Tenho ', 'sexta, às 9:00', '. Pode?']);
+    for (const t of ['2 * 3 * 4', 'a*b*c', '* item', '**']) expect(comNegrito(t)).toEqual([t]);
+  });
+  it('separa por dia e resume a data', () => {
+    const t = (em: string) => ({ paciente: 'a', clara: 'b', em });
+    expect(turnosPorDia([t('2027-01-11T23:59:00-03:00'), t('2027-01-12T00:01:00-03:00'), t('2027-01-12T09:00:00-03:00')]).map((d) => d.turnos.length)).toEqual([1, 2]);
+    expect(['2027-01-12T09:05:00-03:00', '2027-01-11T09:05:00-03:00', '2026-12-30T09:05:00-03:00'].map((x) => quandoNaLista(x, '2027-01-12'))).toEqual(['09:05', 'ontem', '30/12']);
+  });
+  it('a pausa acaba na hora marcada', () => {
+    const c = { pausada: true, pausada_ate: '2027-01-12T10:00:00-03:00' };
+    expect(pausadaAgora(c, Date.parse('2027-01-12T09:59:00-03:00'))).toBe(true);
+    expect(pausadaAgora(c, Date.parse('2027-01-12T10:00:00-03:00'))).toBe(false);
+  });
+});
+
+describe('referência da conversa', () => {
+  const r = criarReferencias(Buffer.alloc(32, 7));
+  const ref = r.fechar('+5561900000101');
+  it('esconde o telefone, é estável e abre de volta', () => {
+    expect(Buffer.from(ref, 'base64url').toString('latin1')).not.toContain('5561900000101');
+    expect(ref).toMatch(/^[\w-]+$/);
+    expect(r.fechar('+5561900000101')).toBe(ref);
+    expect(r.fechar('+5561900000102')).not.toBe(ref);
+    expect(r.abrir(ref)).toBe('+5561900000101');
+  });
+  it('recusa o que foi mexido, inventado ou feito com outra chave', () => {
+    const b = Buffer.from(ref, 'base64url');
+    b[30]! ^= 1;
+    for (const x of [b.toString('base64url'), '', '..', '5561900000101', 'a'.repeat(5000)]) expect(r.abrir(x)).toBeUndefined();
+    expect(criarReferencias(Buffer.alloc(32, 8)).abrir(ref)).toBeUndefined();
+  });
+});
+
+describe('conversas da demonstração', () => {
+  const agora = Date.parse(instanteNaClinica('2027-01-12', '10:25', 'America/Sao_Paulo'));
+  it('são coerentes com a agenda e com a lista', async () => {
+    const d = new DadosDeDemonstracao(() => agora);
+    const { itens } = await d.conversas({ limite: 200 });
+    expect(itens.length).toBeGreaterThan(60);
+    expect(itens.map((c) => c.ultima_mensagem_em)).toEqual(itens.map((c) => c.ultima_mensagem_em).toSorted().toReversed());
+    for (const c of itens) {
+      const x = await d.conversa(c.telefone);
+      expect(x.turnos.length, c.telefone).toBeGreaterThan(0);
+      expect(x.turnos).toHaveLength(c.mensagens);
+      expect(x.turnos.at(-1)!.em).toBe(c.ultima_mensagem_em);
+      expect(Date.parse(x.turnos.at(-1)!.em)).toBeLessThanOrEqual(agora);
+      expect(x.pausada).toBe(c.pausada);
+      if (c.proxima_consulta) expect(x.consultas.map((y) => y.inicio)).toContain(c.proxima_consulta);
+      expect(x.consultas.length).toBeLessThan(4);
+    }
+  });
+  it('pausa, libera, aceita telefone sem o + e recusa quem não existe', async () => {
+    const d = new DadosDeDemonstracao(() => agora);
+    const { telefone } = (await d.conversas({ busca: 'vilela' })).itens[0]!;
+    await d.pausar(telefone.slice(1));
+    expect((await d.conversa(telefone)).pausada_ate).toContain('T11:25');
+    expect((await d.conversas({ pausadas: true })).itens.map((c) => c.telefone)).toContain(telefone);
+    await d.liberar(telefone);
+    expect((await d.conversa(telefone)).pausada).toBe(false);
+    await expect(d.conversa('5561988887777')).rejects.toMatchObject({ codigo: 'conversa_nao_encontrada' });
+  });
+});

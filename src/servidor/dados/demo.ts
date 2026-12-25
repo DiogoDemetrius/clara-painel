@@ -2,7 +2,9 @@ import type { Clinica, Expediente, Medico } from '@/dominio/clinica';
 import {
   type Bloqueio, type Consulta, dataDe, diaDaSemana, diaPorExtenso, expedienteNoDia, horaDe, instanteNaClinica, naClinica, paraHora, paraMinutos, type Presenca, somarDias,
 } from '@/dominio/agenda';
+import type { Conversa, ConversaCompleta } from '@/dominio/conversas';
 import { mesmoTelefone } from '@/dominio/telefone';
+import { DESCONHECIDOS, type Fala, falasComPessoa, falasDaExclusao, falasDaMarcacao, falasDoAssunto, falasDoDesconhecido, falasDoLembrete, motivoDe } from './demo-conversas';
 import { ErroDaApi } from './erros';
 import type { FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
 
@@ -51,6 +53,10 @@ const ROTINA: { dia: number; medico: string | null; de: string; ate: string; tit
 ];
 const INTERVALO = 10;
 const HORA = 3_600_000;
+/** Quem pediu para falar com uma pessoa, e há quantos minutos. */
+const COM_A_EQUIPE = [[20, 35], [36, 10], [15, 20]] as const;
+const PEDIU_EXCLUSAO = 41;
+const DIAS_DO_PEDIDO = 13;
 
 type Interna = Consulta & { /** Sorteio fixo da consulta. */ sorte: number };
 
@@ -71,12 +77,13 @@ export class DadosDeDemonstracao implements FonteDeDados {
   private readonly bloqueios = new Map<string, Bloqueio & { medicos: string[] }>();
   private readonly nomes = new Map(PACIENTES.map((p) => [p.telefone, p.nome]));
   private readonly pausas = new Map<string, number>();
+  private falas?: Map<string, Fala[]>;
   private readonly agora: () => number;
   private seq = 0;
 
   constructor(agora: () => number = agoraDaDemonstracao) {
     this.agora = agora;
-    [[20, 25], [36, 50], [15, 75]].forEach(([i, min]) => this.pausas.set(PACIENTES[i!]!.telefone, agora() + min! * 60_000));
+    for (const [i, min] of COM_A_EQUIPE) this.pausas.set(PACIENTES[i]!.telefone, agora() + (CLINICA.pausa_automatica_minutos - min) * 60_000);
   }
 
   async clinica() {
@@ -108,7 +115,7 @@ export class DadosDeDemonstracao implements FonteDeDados {
 
   async marcar(c: NovaConsulta) {
     const m = this.medico(c.medico_id);
-    const telefone = [...this.nomes.keys()].find((t) => mesmoTelefone(t, c.telefone)) ?? `+${c.telefone.replace(/\D/g, '')}`;
+    const telefone = this.telefoneDe(c.telefone);
     const nome = c.nome.trim() || this.nomes.get(telefone);
     if (!nome) return recusar('paciente_sem_nome', 'Informe o nome do paciente.', 422);
     const h = this.reservar(m, c.inicio);
@@ -155,33 +162,95 @@ export class DadosDeDemonstracao implements FonteDeDados {
   }
 
   async conversas(f: FiltroDeConversas) {
+    const falas = this.historico();
     const termo = semAcento(f.busca ?? '');
     const digitos = termo.replace(/\D/g, '');
-    const itens = [...this.nomes].map(([telefone, nome], i) => {
-      const ate = this.pausas.get(telefone) ?? 0;
-      const pausada = ate > this.agora();
+    const itens = [...new Set([...this.nomes.keys(), ...falas.keys()])].map((telefone): Conversa => {
+      const turnos = falas.get(telefone) ?? [];
+      const nome = this.nomes.get(telefone) ?? null;
       return {
-        telefone, nome, triagem_status: 'aprovada' as const, pausada, pausada_ate: pausada ? this.iso(ate) : null,
-        ultima_mensagem_em: this.iso(this.agora() - (i * 47 + 3) * 60_000), mensagens: 2 + (i % 7), proxima_consulta: null,
+        telefone, nome, triagem_status: nome ? 'aprovada' : null, ...this.pausa(telefone),
+        ultima_mensagem_em: turnos.length ? this.iso(turnos.at(-1)!.em) : null, mensagens: turnos.length, proxima_consulta: this.doPaciente(telefone).proxima?.inicio ?? null,
       };
     });
     return {
       itens: itens
-        .filter((c) => (!f.pausadas || c.pausada) && (!termo || semAcento(c.nome).includes(termo) || (!!digitos && c.telefone.includes(digitos))))
+        .filter((c) => (!f.pausadas || c.pausada) && (!termo || semAcento(c.nome ?? '').includes(termo) || (!!digitos && c.telefone.includes(digitos))))
+        .sort((a, b) => (b.ultima_mensagem_em ?? '9').localeCompare(a.ultima_mensagem_em ?? '9'))
         .slice(f.deslocamento ?? 0, (f.deslocamento ?? 0) + (f.limite ?? 50)),
     };
   }
+  async conversa(digitado: string): Promise<ConversaCompleta> {
+    const falas = this.historico();
+    const telefone = this.telefoneDe(digitado);
+    const nome = this.nomes.get(telefone);
+    const turnos = (falas.get(telefone) ?? []).map((t) => ({ paciente: t.paciente, clara: t.clara, em: this.iso(t.em) }));
+    if (!nome && !turnos.length && !this.pausas.has(telefone)) return recusar('conversa_nao_encontrada', 'Nada registrado para esse telefone.', 404);
+    const { consultas, proxima } = this.doPaciente(telefone);
+    const i = PACIENTES.findIndex((p) => p.telefone === telefone);
+    const desde = turnos[0]?.em ?? this.iso(this.agora());
+    return {
+      telefone,
+      paciente: nome ? {
+        nome, triagem_status: 'aprovada', triagem_resumo: i >= 0 && proxima ? motivoDe(proxima.medico_id, i)[1] : null,
+        consentimento_lgpd_em: i >= 0 && proxima ? desde : null, cadastrado_em: desde,
+      } : null,
+      ...this.pausa(telefone),
+      turnos,
+      consultas: consultas.map(({ google_event_id, inicio, fim, status, medico_id, confirmada_em, presenca }) => ({ google_event_id, inicio, fim, status, medico_id, confirmada_em, presenca })),
+    };
+  }
+  async pausar(telefone: string) {
+    this.pausas.set(this.telefoneDe(telefone), this.agora() + CLINICA.pausa_automatica_minutos * 60_000);
+  }
   async liberar(telefone: string) {
-    this.pausas.delete(telefone);
+    this.pausas.delete(this.telefoneDe(telefone));
   }
   async pedidos() {
-    const criado = this.agora() - 13 * 24 * HORA;
+    const criado = this.agora() - DIAS_DO_PEDIDO * 24 * HORA;
     return {
       itens: [{
-        id: 1, telefone: PACIENTES[41]!.telefone, tipo: 'exclusao' as const, detalhe: 'Mudou de cidade e pediu para apagar os dados.',
+        id: 1, telefone: PACIENTES[PEDIU_EXCLUSAO]!.telefone, tipo: 'exclusao' as const, detalhe: 'Mudou de cidade e pediu para apagar os dados.',
         criado_em: this.iso(criado), prazo: somarDias(naClinica(criado, CLINICA.fuso).data, 15), atendido_em: null, atendido_por: null, nota: null,
       }],
     };
+  }
+
+  private telefoneDe(digitado: string) {
+    return [...this.nomes.keys(), ...DESCONHECIDOS.map((d) => d.telefone)].find((t) => mesmoTelefone(t, digitado)) ?? `+${digitado.replace(/\D/g, '')}`;
+  }
+  private pausa(telefone: string) {
+    const ate = this.pausas.get(telefone) ?? 0;
+    const pausada = ate > this.agora();
+    return { pausada, pausada_ate: pausada ? this.iso(ate) : null };
+  }
+  /** A agenda cheia repete pacientes. Na conversa ficam a última consulta, a próxima e as marcadas no painel. */
+  private doPaciente(telefone: string) {
+    const hoje = naClinica(this.agora(), CLINICA.fuso).data;
+    this.gerar(somarDias(hoje, -7), somarDias(hoje, 8));
+    const todas = [...this.consultas.values()].filter((c) => c.paciente.telefone === telefone).sort((a, b) => b.inicio.localeCompare(a.inicio));
+    const futuras = todas.filter((c) => Date.parse(c.inicio) > this.agora());
+    const proxima = futuras.findLast((c) => c.status !== 'cancelada');
+    const anterior = todas.find((c) => Date.parse(c.inicio) <= this.agora());
+    return { proxima, consultas: todas.filter((c) => c === proxima || c === anterior || c.google_event_id.startsWith('demo-nova')) };
+  }
+  /** Escrito uma vez só: remarcar no painel não muda o que já foi dito. */
+  private historico() {
+    if (this.falas) return this.falas;
+    const agora = this.agora();
+    const falas = new Map<string, Fala[]>();
+    PACIENTES.forEach(({ telefone, nome }, i) => {
+      const comEquipe = COM_A_EQUIPE.find(([x]) => x === i);
+      if (i === PEDIU_EXCLUSAO) return falas.set(telefone, falasDaExclusao(nome, agora - DIAS_DO_PEDIDO * 24 * HORA));
+      const { proxima: c } = this.doPaciente(telefone);
+      const medico = c && this.medico(c.medico_id);
+      const f = c && medico ? [...falasDaMarcacao(nome, i, CLINICA.nome, medico, c), ...falasDoLembrete(nome, i, CLINICA.nome, medico, c)] : [];
+      if (comEquipe) f.push(...falasComPessoa(i, agora - comEquipe[1] * 60_000));
+      else if (i % 3 || !f.length) f.push(...falasDoAssunto(nome, i, agora - (i * 47 + 8) * 60_000));
+      return falas.set(telefone, f.sort((a, b) => a.em - b.em));
+    });
+    for (const d of DESCONHECIDOS) falas.set(d.telefone, falasDoDesconhecido(d, CLINICA.nome, agora));
+    return (this.falas = falas);
   }
 
   // ---- Regras, iguais às da automação ----

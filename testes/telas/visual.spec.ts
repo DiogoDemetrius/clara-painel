@@ -13,6 +13,10 @@ const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown>
   { nome: 'agenda-remarcar', rota: '/agenda', abrir: async (p) => { await primeira(p, /Confirmada/).click(); await p.getByRole('button', { name: 'Remarcar' }).click(); await horarios(p); } },
   { nome: 'agenda-nova', rota: '/agenda', abrir: async (p) => { await p.getByRole('button', { name: 'Nova consulta' }).click(); await horarios(p); await p.getByLabel('Nome do paciente').pressSequentially('mar'); await p.getByRole('option').first().waitFor(); } },
   { nome: 'agenda-bloquear', rota: '/agenda', abrir: (p) => p.getByRole('button', { name: 'Bloquear horário' }).click() },
+  { nome: 'conversas', rota: '/conversas' },
+  { nome: 'conversa', rota: '/conversas', abrir: (p) => abrirConversa(p, 'Teresa Nogueira') },
+  { nome: 'conversa-pausada', rota: '/conversas', abrir: (p) => abrirConversa(p, 'Denise Carvalho') },
+  { nome: 'conversa-dados', rota: '/conversas', abrir: async (p) => { await abrirConversa(p, 'Bento Macedo'); const b = p.getByRole('button', { name: 'Dados do paciente' }); if (await b.isVisible()) await b.click(); } },
   { nome: 'equipe', rota: '/equipe' },
   { nome: 'equipe-nova', rota: '/equipe', abrir: (p) => p.getByRole('button', { name: 'Nova pessoa' }).click() },
   { nome: 'conta', rota: '/', abrir: (p) => p.getByRole('button', { name: /^Conta de/ }).click() },
@@ -21,6 +25,13 @@ const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown>
 /** A consulta visível na grade (computador) ou na lista (celular). */
 const primeira = (p: Page, estado: RegExp) => p.locator('main').getByRole('button', { name: estado }).last();
 const horarios = (p: Page) => p.getByRole('dialog').getByRole('button', { name: /^\d\d:\d\d$/ }).first().waitFor();
+
+async function abrirConversa(p: Page, nome: string) {
+  await p.getByLabel('Buscar por nome ou telefone').fill(nome);
+  await p.locator('main').getByRole('listitem').filter({ hasText: nome }).getByRole('link').click();
+  await p.getByRole('heading', { level: 1, name: nome }).waitFor();
+  await p.getByRole('button', { name: 'Limpar busca' }).click({ timeout: 500 }).catch(() => {}); // escondido no celular
+}
 
 async function conferir(page: Page, arquivo: string) {
   await page.evaluate(() => document.fonts.ready);

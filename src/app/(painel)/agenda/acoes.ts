@@ -1,34 +1,17 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { dataValida, type HorariosLivres, instanteNaClinica } from '@/dominio/agenda';
-import type { Resultado } from '@/dominio/resultado';
-import { mostrarTelefone, normalizarTelefone } from '@/dominio/telefone';
-import { clinica, dados } from '@/servidor/contexto';
+import { normalizarTelefone } from '@/dominio/telefone';
+import { comSessao } from '@/servidor/acao';
+import { clinica } from '@/servidor/contexto';
 import { ErroDaApi } from '@/servidor/dados/erros';
-import type { FonteDeDados } from '@/servidor/dados/fonte';
-import { exigirSessao } from '@/servidor/sessao';
 
 const id = z.string().min(1).max(1100);
 const instante = z.string().min(16).max(40);
 const data = z.string().refine(dataValida);
 const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const presenca = z.enum(['compareceu', 'faltou']).nullable();
-
-/** Confere o login, traduz o erro da API e, se algo mudou, atualiza as telas. */
-async function comSessao<T extends object>(muda: boolean, fn: (d: FonteDeDados, u: { email: string }) => Promise<T>): Promise<Resultado<T>> {
-  const u = await exigirSessao();
-  try {
-    const r = await fn(dados(u), u);
-    if (muda) revalidatePath('/', 'layout');
-    return { ok: true, ...r };
-  } catch (e) {
-    if (e instanceof ErroDaApi) return { ok: false, codigo: e.codigo, erro: e.message };
-    if (e instanceof z.ZodError) return { ok: false, codigo: 'parametros_invalidos', erro: 'Confira os campos e tente de novo.' };
-    throw e;
-  }
-}
 
 /** Horários livres de um médico em até uma semana de datas. */
 export async function horariosLivres(medicoId: string, datas: string[]) {
@@ -84,13 +67,4 @@ export async function criarBloqueio(entrada: EntradaDeBloqueio) {
 }
 export async function removerBloqueio(bloqueioId: string, medicoId: string | null) {
   return comSessao(true, async (d) => { await d.desbloquear(id.parse(bloqueioId), id.nullable().parse(medicoId)); return {}; });
-}
-
-export async function liberarConversa(telefone: string) {
-  return comSessao(true, async (d) => {
-    const t = normalizarTelefone(telefone);
-    if (!t) throw new ErroDaApi('telefone_invalido', 'Não reconheci esse telefone.', 400);
-    await d.liberar(t);
-    return { telefone: mostrarTelefone(t) };
-  });
 }

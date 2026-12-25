@@ -7,9 +7,10 @@ import { abrirBanco } from './banco';
 import { DadosDaApi } from './dados/api';
 import { agoraDaDemonstracao, DadosDeDemonstracao, EQUIPE_DEMO } from './dados/demo';
 import type { FonteDeDados } from './dados/fonte';
+import { criarReferencias, type Referencias } from './referencia';
 import { Usuarios } from './usuarios';
 
-type Guardado = { usuarios?: Promise<Usuarios>; demo?: DadosDeDemonstracao; codigoDaDemo?: string; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
+type Guardado = { usuarios?: Promise<Usuarios>; demo?: DadosDeDemonstracao; codigoDaDemo?: string; referencias?: Referencias; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
 // Um só por processo, mesmo com o Next carregando este módulo mais de uma vez.
 const global = globalThis as typeof globalThis & { __painel?: Guardado };
 const g = (global.__painel ??= {});
@@ -45,6 +46,9 @@ export function dados(usuario: Pick<Usuario, 'email'>): FonteDeDados {
   if (a.MODO_DEMONSTRACAO) return demonstracao();
   return new DadosDaApi({ url: a.GESTAO_URL, token: a.GESTAO_TOKEN, usuario: usuario.email });
 }
+
+/** A chave só existe na memória: ao reiniciar o painel, uma conversa aberta volta para a lista. */
+export const referencias = () => (g.referencias ??= criarReferencias(randomBytes(32)));
 
 /** O relógio das telas. A demonstração mora sempre numa manhã de dia útil, com a clínica cheia. */
 export const agora = () => (ambiente().MODO_DEMONSTRACAO ? agoraDaDemonstracao() : Date.now());

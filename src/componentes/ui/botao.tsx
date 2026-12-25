@@ -26,11 +26,12 @@ const estilos = cva(
 
 type Props = ComponentProps<'button'> & VariantProps<typeof estilos> & { asChild?: boolean; ocupado?: boolean };
 
-export function Botao({ className, tipo, tamanho, asChild, ocupado, disabled, children, ...p }: Props) {
+/** Ocupado, o botão ignora cliques mas não fica `disabled`: isso tiraria dele o foco do teclado. */
+export function Botao({ className, tipo, tamanho, asChild, ocupado, onClick, children, ...p }: Props) {
   const classe = cn(estilos({ tipo, tamanho }), className);
-  if (asChild) return <Slot.Root className={classe} {...p}>{children}</Slot.Root>;
+  if (asChild) return <Slot.Root className={classe} onClick={onClick} {...p}>{children}</Slot.Root>;
   return (
-    <button type="button" className={classe} disabled={disabled || ocupado} aria-busy={ocupado || undefined} {...p}>
+    <button type="button" className={classe} aria-disabled={ocupado || undefined} aria-busy={ocupado || undefined} {...p} onClick={ocupado ? (e) => e.preventDefault() : onClick}>
       {ocupado && <LoaderCircle className="animate-spin" aria-hidden />}
       {children}
     </button>

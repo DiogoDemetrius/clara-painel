@@ -1,6 +1,6 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
-import type { Conversa, Pedido } from '@/dominio/conversas';
+import type { Conversa, ConversaCompleta, Pedido } from '@/dominio/conversas';
 import { ErroDaApi, erroDaResposta, semConexao } from './erros';
 import type { BloqueioCriado, FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
 
@@ -48,6 +48,12 @@ export class DadosDaApi implements FonteDeDados {
     return this.#chamar<{ itens: Conversa[] }>('GET', '/conversas', {
       busca: { busca: f.busca || undefined, pausadas: f.pausadas ? 'true' : undefined, limite: f.limite?.toString(), deslocamento: f.deslocamento?.toString() },
     });
+  }
+  conversa(telefone: string) {
+    return this.#chamar<ConversaCompleta>('GET', '/conversas/:telefone', { rota: { telefone } });
+  }
+  pausar(telefone: string) {
+    return this.#chamar('POST', '/conversas/:telefone/pausar', { rota: { telefone } });
   }
   liberar(telefone: string) {
     return this.#chamar('POST', '/conversas/:telefone/liberar', { rota: { telefone } });
