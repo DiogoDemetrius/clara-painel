@@ -23,6 +23,9 @@ type Cookies = Awaited<ReturnType<ReturnType<Page['context']>['cookies']>>;
 const sessoes = new Map<string, Cookies>();
 /** Entra uma vez por perfil e reaproveita a sessão. Se ela foi encerrada, entra de novo. */
 export async function abrirDemo(p: Page, rota = '/', perfil = 'administrador') {
+  // Erro no navegador derruba o teste. Em desenvolvimento, os avisos do React também chegam por aqui.
+  p.on('pageerror', (e) => { throw e; });
+  p.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) throw new Error(`Console: ${m.text().slice(0, 300)}`); });
   const guardada = sessoes.get(perfil);
   if (guardada) {
     await p.context().addCookies(guardada);

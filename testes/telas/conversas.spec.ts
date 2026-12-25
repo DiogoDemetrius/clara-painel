@@ -78,7 +78,7 @@ test('no celular, uma tela de cada vez', async ({ page }) => {
   await expect(page.getByLabel('Buscar por nome ou telefone')).toHaveValue('Teresa');
 });
 
-test('clínica sem conversas e sem login', async ({ page }) => {
+test('clínica sem conversas e sem login @real', async ({ page }) => {
   await page.goto(`${REAL}/conversas`);
   await expect(page).toHaveURL(/\/entrar/);
   const senha = criarAdmin('Rita', 'rita@testes.example');
@@ -130,6 +130,7 @@ test('depois de cancelar, o aviso ao paciente já vem escrito', async ({ page })
   await abrirDemo(page, '/agenda');
   const c = page.locator('main').getByRole('button', { name: /Confirmada/ }).last();
   const nome = (await c.getAttribute('aria-label'))!.split(', ')[1]!;
+  await page.waitForLoadState('networkidle'); // em desenvolvimento, a página aparece antes de aceitar cliques
   await c.click();
   await page.getByRole('button', { name: 'Cancelar consulta' }).click();
   await page.getByRole('dialog', { name: 'Cancelar esta consulta?' }).getByRole('button', { name: 'Cancelar consulta' }).click();
@@ -137,7 +138,7 @@ test('depois de cancelar, o aviso ao paciente já vem escrito', async ({ page })
   await expect(page.getByLabel(`Mensagem para ${nome}`)).toHaveValue(new RegExp(`${nome.split(' ')[0]}.*foi cancelada`));
 });
 
-test('ao vivo: mensagem nova, antigas, falhas de envio e fim da sessão', async ({ page }) => {
+test('ao vivo: mensagem nova, antigas, falhas de envio e fim da sessão @real', async ({ page }) => {
   const senha = criarAdmin('Vivi', 'vivo@testes.example');
   await entrar(page, 'vivo@testes.example', senha);
   await criarSenha(page, senha, 'uma senha bem comprida');

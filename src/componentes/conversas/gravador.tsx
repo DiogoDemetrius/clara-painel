@@ -1,7 +1,7 @@
 'use client';
 
 import { SendHorizontal, Square, Trash2 } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { MAX_GRAVACAO, mimeSimples, mostrarDuracao } from '@/dominio/anexos';
 import { Botao } from '../ui/botao';
 import { Tocador } from './arquivo';
@@ -12,63 +12,76 @@ const EXTENSAO: Record<string, string> = { 'audio/ogg': 'ogg', 'audio/webm': 'we
 const BARRAS = 48;
 export type Gravacao = { arquivo: File; duracao: number };
 
-/** Pede o microfone. O texto do erro já é para a pessoa. */
-export async function pedirMicrofone(): Promise<MediaStream | string> {
+/** Uma gravação acontecendo. */
+export type EmCurso = { segundos: () => number; nivel: () => number; parar: () => Promise<Gravacao>; descartar: () => void };
+
+/**
+ * Pede o microfone e já começa a gravar. Fica fora do componente: quem começa e termina a gravação é a pessoa,
+ * não a montagem da tela. O texto do erro já é para mostrar.
+ */
+export async function comecarGravacao(): Promise<EmCurso | string> {
   if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') return 'Para gravar, abra o painel por um endereço seguro (https).';
+  let som: MediaStream;
   try {
-    return await navigator.mediaDevices.getUserMedia({ audio: true });
+    som = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (e) {
     return (e as DOMException).name === 'NotFoundError' ? 'Não achei um microfone neste aparelho.' : 'O navegador não deixou usar o microfone. Libere o acesso no cadeado ao lado do endereço.';
   }
+  const contexto = new AudioContext();
+  const soltar = () => { for (const t of som.getTracks()) t.stop(); if (contexto.state !== 'closed') void contexto.close(); };
+  try {
+    const formato = FORMATOS.find((f) => MediaRecorder.isTypeSupported(f));
+    const r = new MediaRecorder(som, formato ? { mimeType: formato, audioBitsPerSecond: 32_000 } : undefined);
+    const pedacos: Blob[] = [];
+    r.ondataavailable = (e) => { if (e.data.size) pedacos.push(e.data); };
+    const medidor = contexto.createAnalyser();
+    medidor.fftSize = 4096; // perto de 100 ms de som, o intervalo entre as leituras
+    contexto.createMediaStreamSource(som).connect(medidor);
+    const onda = new Uint8Array(medidor.fftSize);
+    r.start();
+    const inicio = performance.now();
+    const segundos = () => (performance.now() - inicio) / 1000;
+    let resultado: Promise<Gravacao> | undefined;
+    return {
+      segundos,
+      nivel: () => { medidor.getByteTimeDomainData(onda); return Math.max(...onda.map((v) => Math.abs(v - 128))) / 128; },
+      parar: () => (resultado ??= new Promise((certo) => {
+        const duracao = segundos();
+        const pronto = () => { const mime = mimeSimples(r.mimeType); certo({ arquivo: new File(pedacos, `audio.${EXTENSAO[mime] ?? 'webm'}`, { type: mime }), duracao }); };
+        // O microfone pode ter sido desconectado no meio: vale o que já foi gravado.
+        if (r.state === 'inactive') pronto();
+        else { r.onstop = pronto; r.stop(); }
+        soltar();
+      })),
+      descartar: () => { if (r.state !== 'inactive') r.stop(); soltar(); },
+    };
+  } catch {
+    soltar();
+    return 'Não consegui começar a gravação. Confira o microfone e tente de novo.';
+  }
 }
-
 /** Ocupa o lugar do campo enquanto grava. Dá para enviar direto ou parar e ouvir antes. */
-export function Gravador({ som, aoEnviar, aoDescartar }: { som: MediaStream; aoEnviar: (g: Gravacao) => void; aoDescartar: () => void }) {
-  const gravando = useRef<{ parar: () => Promise<Gravacao> }>(undefined);
+export function Gravador({ emCurso, aoEnviar, aoDescartar }: { emCurso: EmCurso; aoEnviar: (g: Gravacao) => void; aoDescartar: () => void }) {
   const [segundos, setSegundos] = useState(0);
   const [niveis, setNiveis] = useState<number[]>([]);
   const [pronta, setPronta] = useState<Gravacao>();
 
   async function parar() {
-    const g = await gravando.current?.parar();
-    if (g) setPronta(g);
+    const g = await emCurso.parar();
+    setPronta(g);
     return g;
   }
   const noLimite = useEffectEvent(() => void parar());
-
   useEffect(() => {
-    const formato = FORMATOS.find((f) => MediaRecorder.isTypeSupported(f));
-    const r = new MediaRecorder(som, formato ? { mimeType: formato, audioBitsPerSecond: 32_000 } : undefined);
-    const pedacos: Blob[] = [];
-    const inicio = performance.now();
-    let duracao = 0;
-    r.ondataavailable = (e) => { if (e.data.size) pedacos.push(e.data); };
-    const contexto = new AudioContext();
-    const medidor = contexto.createAnalyser();
-    medidor.fftSize = 4096; // perto de 100 ms de som, o intervalo entre as leituras
-    contexto.createMediaStreamSource(som).connect(medidor);
-    const onda = new Uint8Array(medidor.fftSize);
+    if (pronta) return;
     const relogio = setInterval(() => {
-      medidor.getByteTimeDomainData(onda);
-      const pico = Math.max(...onda.map((v) => Math.abs(v - 128))) / 128;
-      setNiveis((n) => [...n.slice(1 - BARRAS), pico]);
-      const s = (performance.now() - inicio) / 1000;
+      const [s, n] = [emCurso.segundos(), emCurso.nivel()];
+      setNiveis((v) => [...v.slice(1 - BARRAS), n]);
       setSegundos(s);
       if (s >= MAX_GRAVACAO) noLimite();
     }, 100);
-    const soltar = () => { clearInterval(relogio); for (const t of som.getTracks()) t.stop(); if (contexto.state !== 'closed') void contexto.close(); };
-    let resultado: Promise<Gravacao> | undefined;
-    gravando.current = {
-      parar: () => (resultado ??= new Promise((certo) => {
-        duracao = (performance.now() - inicio) / 1000;
-        r.onstop = () => { const mime = mimeSimples(r.mimeType); certo({ arquivo: new File(pedacos, `audio.${EXTENSAO[mime] ?? 'webm'}`, { type: mime }), duracao }); };
-        r.stop();
-        soltar();
-      })),
-    };
-    r.start();
-    return () => { r.onstop = null; if (r.state !== 'inactive') r.stop(); soltar(); };
-  }, [som]);
+    return () => clearInterval(relogio);
+  }, [emCurso, pronta]);
 
   return (
     <div role="group" aria-label="Gravação de áudio" className="flex min-w-0 flex-1 items-center gap-1.5" onKeyDown={(e) => { if (e.key === 'Escape') aoDescartar(); }}>
@@ -83,7 +96,7 @@ export function Gravador({ som, aoEnviar, aoDescartar }: { som: MediaStream; aoE
           <Botao tipo="discreto" tamanho="icone" aria-label="Parar e ouvir" onClick={() => void parar()} className="rounded-full"><Square aria-hidden className="fill-current" /></Botao>
         </>
       )}
-      <Botao tipo="principal" tamanho="icone" autoFocus aria-label="Enviar áudio" onClick={async () => { const g = pronta ?? (await parar()); if (g) aoEnviar(g); }} className="rounded-full"><SendHorizontal aria-hidden /></Botao>
+      <Botao tipo="principal" tamanho="icone" autoFocus aria-label="Enviar áudio" onClick={async () => aoEnviar(pronta ?? (await emCurso.parar()))} className="rounded-full"><SendHorizontal aria-hidden /></Botao>
     </div>
   );
 }

@@ -10,6 +10,7 @@
     "dev": "next dev -p 3020",
     "demo": "MODO_DEMONSTRACAO=true next dev -p 3020",
     "build": "next build",
+    "test:dev": "bash scripts/testar-dev.sh",
     "start": "next start -p 3020",
     "tipos": "tsc --noEmit",
     "lint": "eslint .",

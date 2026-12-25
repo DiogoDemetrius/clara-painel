@@ -3,7 +3,7 @@
 Painel da recepção para clínicas que usam a Clara. Next.js no servidor, API de gestão por HTTP, SQLite só para a equipe.
 
 ## Comandos
-`npm run demo` (dados fictícios, porta 3020) · `npm run dev` (API real) · `npm test` · `npm run tipos` · `npm run lint` · `npm run build && npm run test:telas`
+`npm run demo` (dados fictícios, porta 3020) · `npm run dev` (API real) · `npm test` · `npm run tipos` · `npm run lint` · `npm run build && npm run test:telas` · `npm run test:dev` (telas de conversa em modo de desenvolvimento, onde o React avisa de mais erros)
 
 ## Regras que não podem quebrar
 - O `GESTAO_TOKEN` só é usado em `src/servidor/dados/api.ts`. Nunca vai ao navegador, a logs ou ao Git. Não leia nem mostre o `.env`.

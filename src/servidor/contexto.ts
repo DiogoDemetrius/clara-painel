@@ -30,10 +30,10 @@ export async function usuarios(): Promise<Usuarios> {
 }
 
 /**
- * Muda a cada dia. Em desenvolvimento, muda também com o código: a instância guardada ficaria sem os métodos novos.
- * Compara o texto da classe, e não `instanceof`, porque o Next pode carregar mais de uma cópia dela.
+ * Muda a cada dia. Em desenvolvimento, muda também com os métodos da classe: a instância guardada ficaria sem os novos.
+ * Compara os nomes, e não a classe nem o texto dela: o Next carrega uma cópia por rota, com o texto diferente.
  */
-const versaoDaDemo = () => naClinica(agoraDaDemonstracao(), 'America/Sao_Paulo').data + (process.env.NODE_ENV === 'development' ? String(DadosDeDemonstracao) : '');
+const versaoDaDemo = () => naClinica(agoraDaDemonstracao(), 'America/Sao_Paulo').data + (process.env.NODE_ENV === 'development' ? Object.getOwnPropertyNames(DadosDeDemonstracao.prototype).join() : '');
 
 export type Quem = Pick<Usuario, 'email' | 'sala'>;
 export function dados(usuario: Quem): FonteDeDados {

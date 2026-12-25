@@ -8,7 +8,7 @@ import { MAX_TEXTO } from '@/dominio/conversas';
 import { Botao } from '../ui/botao';
 import { Menu, MenuConteudo, MenuGatilho, MenuItem } from '../ui/menu';
 import { abrirCaixa, enviar, escolher, escrever, esvaziar, tirar, urlDo, useCaixa } from './envios';
-import { Gravador, pedirMicrofone } from './gravador';
+import { comecarGravacao, type EmCurso, Gravador } from './gravador';
 
 const ehMidia = (t: string) => ['image', 'video'].includes(familia(t));
 
@@ -33,7 +33,8 @@ export function Compositor({ telefone, nome, pausada, anexos, aoEnviar }: Props)
   const { rascunho, arquivos } = useCaixa(telefone);
   const campo = useRef<HTMLTextAreaElement>(null);
   const seletor = useRef<HTMLInputElement>(null);
-  const [som, setSom] = useState<MediaStream>();
+  const [gravacao, setGravacao] = useState<EmCurso>();
+  const montado = useRef(false);
   const [soltando, setSoltando] = useState(false);
   useEffect(() => abrirCaixa(telefone), [telefone]);
   // Veio com um texto pronto, da agenda: o cursor já fica no fim.
@@ -74,7 +75,7 @@ export function Compositor({ telefone, nome, pausada, anexos, aoEnviar }: Props)
 
   // Arrastar um arquivo para qualquer lugar da conversa.
   const arrastou = useEffectEvent((e: DragEvent) => {
-    if (!anexos || som || !e.dataTransfer?.types.includes('Files')) return;
+    if (!anexos || gravacao || !e.dataTransfer?.types.includes('Files')) return;
     e.preventDefault(); // solto fora daqui, o navegador trocaria a página pelo arquivo
     if (e.type === 'drop') { setSoltando(false); juntar(e.dataTransfer.files); }
     else setSoltando(e.type === 'dragover' || !!e.relatedTarget);
@@ -87,21 +88,25 @@ export function Compositor({ telefone, nome, pausada, anexos, aoEnviar }: Props)
   }, []);
 
   async function gravar() {
-    const r = await pedirMicrofone();
-    if (typeof r === 'string') toast.error(r);
-    else setSom(r);
+    const g = await comecarGravacao();
+    if (typeof g === 'string') toast.error(g);
+    else if (montado.current) setGravacao(g);
+    else g.descartar(); // saiu da conversa antes de o navegador liberar o microfone
   }
-  const voltar = () => { setSom(undefined); requestAnimationFrame(() => campo.current?.focus()); };
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
+  // Enviou, descartou ou trocou de conversa: o microfone desliga.
+  useEffect(() => () => gravacao?.descartar(), [gravacao]);
+  const voltar = () => { setGravacao(undefined); requestAnimationFrame(() => campo.current?.focus()); };
 
   const resta = MAX_TEXTO - rascunho.length;
   return (
     <form onSubmit={(e) => { e.preventDefault(); mandar(); }} className="z-20 bg-fundo px-3 pt-1 pb-3 max-md:sticky max-md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:px-6 md:pb-4">
       <div className="rounded-caixa border border-linha-forte bg-superficie shadow-baixa transition-colors has-[textarea:focus]:border-acao has-[textarea:focus]:ring-1 has-[textarea:focus]:ring-acao">
-        {arquivos.length > 0 && !som && (
+        {arquivos.length > 0 && !gravacao && (
           <ul aria-label="Arquivos para enviar" className="relative flex gap-2 overflow-x-auto px-3 pt-3 pb-1">{arquivos.map((f) => <Escolhido key={urlDo(f)} f={f} aoTirar={() => tirar(telefone, f)} />)}</ul>
         )}
         <div className="flex items-end gap-1 p-1">
-          {som ? <Gravador som={som} aoDescartar={voltar} aoEnviar={(g) => { void enviar(telefone, { texto: '', arquivo: g.arquivo, voz: g.duracao }); voltar(); aoEnviar(); }} /> : (
+          {gravacao ? <Gravador emCurso={gravacao} aoDescartar={voltar} aoEnviar={(g) => { void enviar(telefone, { texto: '', arquivo: g.arquivo, voz: g.duracao }); voltar(); aoEnviar(); }} /> : (
             <>
               {anexos && (
                 <Menu>
