@@ -50,7 +50,7 @@ export function Conversa({ conversa: c, clinica, agora: doServidor, relogioParad
         )}
         {!pausada && <p className="border-t border-linha px-4 py-3 text-center text-legenda text-balance text-suave md:px-6">A Clara está atendendo. O que a equipe responde pelo celular da clínica não aparece aqui.</p>}
       </section>
-      <aside aria-label="Dados do paciente" className="w-72 shrink-0 overflow-y-auto border-l border-linha px-5 py-5 max-[89.99rem]:hidden">{dados}</aside>
+      <aside aria-label="Dados do paciente" className="relative w-72 shrink-0 overflow-y-auto border-l border-linha px-5 py-5 max-[89.99rem]:hidden">{dados}</aside>
       <Painel aberto={vendoDados} aoFechar={() => setVendoDados(false)} titulo={nome} subtitulo={<CopiarTelefone telefone={c.telefone} />}>{dados}</Painel>
     </div>
   );

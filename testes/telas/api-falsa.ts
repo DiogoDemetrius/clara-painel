@@ -14,10 +14,12 @@ const pedido = (id: number, tipo: string, final: string) => ({ id, tipo, telefon
 const PEDIDOS = [pedido(1, 'exclusao', '1111'), pedido(2, 'exclusao', '2222'), pedido(3, 'acesso', '3333')];
 const excluidos = new Set<string>();
 let falhou = false;
+let novas = 0;
 let leituras = 0;
 createServer((req, res) => {
   const responder = (status: number, corpo: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(corpo));
   if (req.url === '/pronta') return responder(200, {});
+  if (req.url === '/chegou-mensagem') { novas++; return responder(200, {}); }
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return responder(401, { message: 'Unauthorized' });
   if (!req.headers['x-gestao-usuario']) return responder(400, { message: 'falta usuario' });
   if (req.url === '/gestao/v1/clinica') return responder(200, CLINICA);
@@ -26,6 +28,11 @@ createServer((req, res) => {
   if (rota.pathname === '/gestao/v1/agenda') return data === '2030-01-01' ? responder(500, { message: 'x' }) : responder(200, { de: data, ate: data, consultas: [], bloqueios: [] });
   if (rota.pathname === '/gestao/v1/horarios')
     return responder(200, { data, horarios: ['09:00', '10:00', '11:00'].filter((h) => !(pego && h === '09:00')).map((h) => ({ inicio: `${data}T${h}:00.000-03:00`, rotulo: h })) });
+  if (req.headers['x-gestao-usuario'] === 'vivo@testes.example' && rota.pathname.startsWith('/gestao/v1/conversas')) {
+    const turnos = Array.from({ length: 30 + novas }, (_, i) => ({ paciente: `Mensagem ${i + 1}`, clara: `Resposta ${i + 1}`, em: new Date(Date.parse('2027-01-04T12:00:00Z') + i * 60_000).toISOString() }));
+    if (rota.pathname !== '/gestao/v1/conversas') return responder(200, { telefone: '+5561900005555', paciente: null, pausada: false, pausada_ate: null, turnos, consultas: [] });
+    return responder(200, { itens: [{ telefone: '+5561900005555', nome: null, triagem_status: null, pausada: false, pausada_ate: null, ultima_mensagem_em: turnos.at(-1)!.em, mensagens: turnos.length, proxima_consulta: null }] });
+  }
   if (rota.pathname === '/gestao/v1/conversas') return responder(200, { itens: [] });
   if (req.headers['x-gestao-usuario'] === 'lgpd@testes.example') {
     const [, , , recurso, id] = rota.pathname.split('/');

@@ -24,7 +24,7 @@ export function Painel({ aberto, aoFechar, titulo, subtitulo, children, rodape }
             </div>
             <Dialog.Close asChild><Botao tipo="discreto" tamanho="icone" aria-label="Fechar" className="-mt-1 -mr-2"><X aria-hidden /></Botao></Dialog.Close>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
           {rodape && <footer className="border-t border-linha px-6 py-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]">{rodape}</footer>}
         </Dialog.Content>
       </Dialog.Portal>

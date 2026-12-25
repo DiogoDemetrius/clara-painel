@@ -20,6 +20,11 @@ describe('proteção', () => {
     for (const f of acoes)
       for (const [, nome, corpo] of ler(f).matchAll(/export async function (\w+)[^\n]*\{\n([^\n]*)/g)) expect(corpo, `${f}: ${nome}`).toMatch(/return com(Sessao|oAdmin)\(/);
   });
+  it('toda rota com dados confere o login', () => {
+    const rotas = arquivos('src/app').filter((f) => f.endsWith('route.ts') && !/\/(saude|marca)\//.test(f));
+    expect(rotas.length).toBeGreaterThan(0);
+    for (const f of rotas) expect(ler(f), f).toMatch(/GET\(\) \{\n  const u = await exigirSessao\(\)/);
+  });
   it('só api.ts usa o token, e só ele e o ambiente o citam', () => {
     const citam = arquivos('src').filter((f) => ler(f).includes('GESTAO_TOKEN'));
     expect(citam.sort()).toEqual(['src/servidor/ambiente.ts', 'src/servidor/contexto.ts']);

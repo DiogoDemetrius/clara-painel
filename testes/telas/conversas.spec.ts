@@ -95,3 +95,34 @@ test('com a conversa pausada, a mensagem sem resposta diz que a equipe atende', 
   await expect(ultima).toContainText('Equipe atendendo pelo celular');
   await expect(ultima).not.toContainText('Clara:');
 });
+
+test('mensagem nova aparece sozinha, e sem sessão vai para o login', async ({ page }) => {
+  const senha = criarAdmin('Vivi', 'vivo@testes.example');
+  await entrar(page, 'vivo@testes.example', senha);
+  await criarSenha(page, senha, 'uma senha bem comprida');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Vivi');
+  await page.goto(`${REAL}/conversas`);
+  await item(page, '(61) 90000-5555').click();
+  await expect(page.getByText(/Resposta 30$/)).toBeInViewport();
+  await page.request.get('http://127.0.0.1:3111/chegou-mensagem');
+  await expect(page.getByText(/Resposta 31$/)).toBeInViewport({ timeout: 9_000 });
+  const r = await page.request.get(`${REAL}/api/novidades`);
+  expect(Object.keys(await r.json())).toEqual(['versao']);
+  await page.context().clearCookies();
+  await expect(page).toHaveURL(/\/entrar/, { timeout: 9_000 });
+});
+
+for (const [w, h] of [[1440, 900], [1100, 600], [834, 1112]] as const)
+  test(`só as mensagens rolam, nunca a página (${w}x${h})`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await abrirDemo(page, '/conversas');
+    for (const nome of ['Marcos Vilela', 'Denise Carvalho']) {
+      await buscar(page, nome);
+      await item(page, nome).click();
+      await expect(page.getByRole('heading', { level: 1, name: nome })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+    }
+    await page.goto(new URL('/agenda', page.url()).href);
+    await page.waitForLoadState('networkidle');
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  });

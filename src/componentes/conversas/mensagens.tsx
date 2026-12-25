@@ -12,15 +12,16 @@ const balao = 'w-fit max-w-[85%] rounded-g px-3.5 py-2.5 wrap-anywhere whitespac
 export function Mensagens({ turnos, hoje }: { turnos: Turno[]; hoje: string }) {
   const fim = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
+  const ultima = turnos.at(-1)?.em;
   // Abre na última mensagem e acompanha as novas, a não ser que a pessoa esteja lendo mais acima.
-  useLayoutEffect(() => { if (noFim.current) fim.current?.scrollIntoView({ block: 'end' }); }, [turnos.length]);
+  useLayoutEffect(() => { if (noFim.current) fim.current?.scrollIntoView({ block: 'end' }); }, [ultima]);
   useEffect(() => {
     const o = new IntersectionObserver(([e]) => { noFim.current = e!.isIntersecting; }, { rootMargin: '0px 0px 120px' });
     o.observe(fim.current!);
     return () => o.disconnect();
   }, []);
   return (
-    <div role="region" aria-label="Mensagens" tabIndex={0} className="min-h-0 flex-1 px-4 -outline-offset-2! md:overflow-y-auto md:px-6">
+    <div role="region" aria-label="Mensagens" tabIndex={0} className="relative min-h-0 flex-1 px-4 -outline-offset-2! md:overflow-y-auto md:px-6">
       {turnos.length >= MAX_TURNOS && <p className="pt-5 text-center text-legenda text-suave">Mostrando as {MAX_TURNOS} trocas mais recentes.</p>}
       {turnosPorDia(turnos).map((d) => (
         <section key={d.data} aria-label={nomeDoDia(d.data, hoje)}>

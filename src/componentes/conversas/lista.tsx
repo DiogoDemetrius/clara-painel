@@ -11,7 +11,7 @@ import { SEM_CONEXAO } from '@/dominio/resultado';
 import { mostrarTelefone } from '@/dominio/telefone';
 import type { ConversaDaLista } from '@/servidor/conversas';
 import { cn } from '../cn';
-import { useAgora, useReler } from '../tempo';
+import { useAgora, useNovidades, useReler } from '../tempo';
 import { Avatar, EstadoVazio, Recado } from '../ui/basicos';
 import { Botao } from '../ui/botao';
 import { EsqueletoDosItens } from './esqueleto';
@@ -19,13 +19,14 @@ import { EsqueletoDosItens } from './esqueleto';
 const PAGINA = 50;
 const MAXIMO = 200;
 type Lido = { itens?: ConversaDaLista[]; falha?: string };
-type Props = { inicial: Lido; fuso: string; agora: number; relogioParado: boolean };
+type Props = { inicial: Lido & { versao?: string }; fuso: string; agora: number; relogioParado: boolean };
 
 export function Lista({ inicial, fuso, agora: doServidor, relogioParado }: Props) {
   const agora = useAgora(doServidor, relogioParado);
   const hoje = naClinica(agora, fuso).data;
   const rota = useRouter();
   useReler();
+  useNovidades(inicial.versao);
   const [busca, setBusca] = useState('');
   const [pausadas, setPausadas] = useState(false);
   const [limite, setLimite] = useState(PAGINA);
@@ -76,7 +77,7 @@ export function Lista({ inicial, fuso, agora: doServidor, relogioParado }: Props
           ))}
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto border-t border-linha" aria-busy={carregando}>
+      <div className="relative min-h-0 flex-1 overflow-y-auto border-t border-linha" aria-busy={carregando}>
         <p role="status" className="sr-only">{!carregando && !padrao && itens ? `${itens.length} ${itens.length === 1 ? 'conversa' : 'conversas'}` : ''}</p>
         {!atual ? <EsqueletoDosItens /> : atual.falha ? (
           <div className="grid justify-items-start gap-3 p-4"><Recado>{atual.falha}</Recado><Botao onClick={() => rota.refresh()}>Tentar de novo</Botao></div>
