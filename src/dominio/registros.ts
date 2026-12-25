@@ -31,6 +31,8 @@ export function explicarAlerta(tipo: string) {
 export type Descricao = { acao: string; alvo: string; muda: boolean };
 const dia = (d: string | null) => (d && /^\d{4}-\d\d-\d\d$/.test(d) ? `${d.slice(8)}/${d.slice(5, 7)}` : '');
 const decodificar = (t: string) => { try { return decodeURIComponent(t); } catch { return ''; } };
+/** O id do médico sai do nome dele ("dra-lucia-ramos"). */
+const medico = (id: string) => (/^[a-z][a-z0-9-]{0,40}$/.test(id) && !/\d{5}/.test(id) ? id : '');
 const NA_CONSULTA: Record<string, string> = { remarcar: 'Remarcou uma consulta', cancelar: 'Cancelou uma consulta', confirmar: 'Confirmou uma consulta', presenca: 'Registrou presença' };
 
 /** Traduz a rota sem nunca devolver telefone completo, termo de busca ou identificador. */
@@ -42,6 +44,9 @@ export function descreverAcesso({ metodo, rota }: Pick<Acesso, 'metodo' | 'rota'
   const r = (texto: string, alvo = ''): Descricao => ({ acao: texto, alvo, muda });
   switch (`${metodo} ${recurso}`) {
     case 'GET clinica': return r('Leu os dados da clínica');
+    case 'GET medicos': return r('Viu os médicos');
+    case 'POST medicos': return acao === 'desativar' ? r('Desativou um médico', medico(id)) : acao === 'reativar' ? r('Reativou um médico', medico(id)) : r('Cadastrou um médico');
+    case 'PATCH medicos': return r('Editou um médico', medico(id));
     case 'GET agenda': { const [de, ate] = [dia(q.get('de')), dia(q.get('ate'))]; return r('Viu a agenda', de && ate && de !== ate ? `${de} a ${ate}` : de); }
     case 'GET horarios': return r('Viu horários livres', dia(q.get('data')));
     case 'POST consultas': return id ? r(NA_CONSULTA[acao] ?? 'Mudou uma consulta') : r('Marcou uma consulta');

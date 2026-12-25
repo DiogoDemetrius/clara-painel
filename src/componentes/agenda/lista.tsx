@@ -77,7 +77,7 @@ export function Lista({ clinica, medicos, agenda, data, agora, aoAbrirConsulta, 
               <Ponto />
               <span className="min-w-0 flex-1">
                 <span className={cn('block truncate font-medium', passada && 'text-suave')}>{nomeDoPaciente(c.paciente)}</span>
-                <span className="block truncate text-legenda text-suave">{nome(c.medico_id)}</span>
+                <span className="block truncate text-legenda text-suave">{c.medico_nome}</span>
               </span>
               <Icone role="img" aria-label={TEXTO_DO_ESTADO[estado]} className={cn('size-4.5 shrink-0', estado === 'faltou' ? 'text-perigo' : estado === 'confirmada' || estado === 'compareceu' ? 'text-acao' : 'text-suave')} />
             </button>

@@ -7,7 +7,7 @@ import { BotaoDeLiberar } from '@/componentes/conversas/atendimento';
 import { Cabecalho, EstadoVazio, Recado } from '@/componentes/ui/basicos';
 import { Botao } from '@/componentes/ui/botao';
 import { dataDe, diaPorExtenso, estadoDaConsulta, horaDe, naClinica, nomeDoPaciente, resumoDoDia, somarDias } from '@/dominio/agenda';
-import { dataPorExtenso, nomeDoMedico, saudacao } from '@/dominio/clinica';
+import { dataPorExtenso, saudacao } from '@/dominio/clinica';
 import { TEXTO_DO_PEDIDO, textoDoPrazo } from '@/dominio/conversas';
 import { mostrarTelefone } from '@/dominio/telefone';
 import { agora as relogio, clinica, dados, referencias } from '@/servidor/contexto';
@@ -44,7 +44,6 @@ export default async function Resumo() {
   const conversas = (pausadas.valor?.itens ?? []).toSorted((a, b) => (a.pausada_ate ?? '').localeCompare(b.pausada_ate ?? ''));
   const abertos = (pedidos.valor?.itens ?? []).toSorted((a, b) => a.prazo.localeCompare(b.prazo));
   const prazo = abertos[0] && textoDoPrazo(abertos[0].prazo, hoje);
-  const medico = (id: string) => { const m = c.medicos.find((x) => x.id === id); return m ? nomeDoMedico(m) : ''; };
 
   return (
     <div className="px-4 pb-10 md:px-6">
@@ -82,7 +81,7 @@ export default async function Resumo() {
                 <li key={x.google_event_id} style={coresDe(c.medicos, x.medico_id)} className="flex min-h-15 items-center gap-3.5 border-t border-linha py-2.5">
                   <span className="w-11 font-semibold">{horaDe(x.inicio)}</span>
                   <Ponto />
-                  <div className="min-w-0 flex-1"><p className="truncate font-medium">{nomeDoPaciente(x.paciente)}</p><p className="truncate text-legenda text-suave">{medico(x.medico_id)}</p></div>
+                  <div className="min-w-0 flex-1"><p className="truncate font-medium">{nomeDoPaciente(x.paciente)}</p><p className="truncate text-legenda text-suave">{x.medico_nome}</p></div>
                   <EstadoDaConsulta curto estado={estadoDaConsulta(x, agora)} className="text-legenda" />
                 </li>
               ))}

@@ -41,6 +41,10 @@ const so = (t: unknown) => String(t).replace(/\D/g, '');
 /** A rota que a API guardaria para cada método. */
 const ROTAS: { [M in keyof FonteDeDados]: (...a: Parameters<FonteDeDados[M]>) => [string, string] } = {
   clinica: () => ['GET', '/clinica'],
+  medicos: () => ['GET', '/medicos'],
+  criarMedico: () => ['POST', '/medicos'],
+  editarMedico: (id) => ['PATCH', `/medicos/${id}`],
+  definirMedicoAtivo: (id, ativo) => ['POST', `/medicos/${id}/${ativo ? 'reativar' : 'desativar'}`],
   agenda: (de, ate) => ['GET', `/agenda?de=${de}&ate=${ate}`],
   horarios: (data) => ['GET', `/horarios?data=${data}`],
   marcar: () => ['POST', '/consultas'],

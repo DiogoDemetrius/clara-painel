@@ -1,11 +1,10 @@
 'use server';
 
 import { z } from 'zod';
-import { nomeDoMedico } from '@/dominio/clinica';
 import { finalDoTelefone, MAX_NOME, MAX_NOTA, notaDaExclusao } from '@/dominio/conversas';
 import { mesmoTelefone } from '@/dominio/telefone';
 import { comSessao, lerTelefone } from '@/servidor/acao';
-import { agora, clinica } from '@/servidor/contexto';
+import { agora } from '@/servidor/contexto';
 import { ErroDaApi } from '@/servidor/dados/erros';
 
 export type Previa = { nome: string | null; mensagens: number; consultas: { id: string; inicio: string; medico: string }[] };
@@ -26,13 +25,12 @@ export async function corrigirNome(telefone: string, nome: string) {
 
 /** O que existe hoje deste telefone, para a pessoa ver antes de apagar. `null` se não há mais nada. */
 export async function previaDaExclusao(telefone: string) {
-  return comSessao(false, async (d, u): Promise<{ previa: Previa | null }> => {
+  return comSessao(false, async (d): Promise<{ previa: Previa | null }> => {
     const t = lerTelefone(telefone);
     try {
-      const [c, { medicos }] = await Promise.all([d.conversa(t), clinica(u)]);
-      const nome = (id: string) => { const m = medicos.find((x) => x.id === id); return m ? nomeDoMedico(m) : ''; };
+      const c = await d.conversa(t);
       const consultas = c.consultas.filter((x) => x.status !== 'cancelada' && Date.parse(x.inicio) > agora()).toSorted((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
-      return { previa: { nome: c.paciente?.nome ?? null, mensagens: c.turnos.length, consultas: consultas.map((x) => ({ id: x.google_event_id, inicio: x.inicio, medico: nome(x.medico_id) })) } };
+      return { previa: { nome: c.paciente?.nome ?? null, mensagens: c.turnos.length, consultas: consultas.map((x) => ({ id: x.google_event_id, inicio: x.inicio, medico: x.medico_nome })) } };
     } catch (e) {
       if (e instanceof ErroDaApi && e.codigo === 'conversa_nao_encontrada') return { previa: null };
       throw e;

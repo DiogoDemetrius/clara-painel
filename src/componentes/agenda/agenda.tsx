@@ -7,7 +7,7 @@ import { useOptimistic, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { remarcarConsulta } from '@/app/(painel)/agenda/acoes';
 import {
-  type Agenda as DadosDaAgenda, agruparBloqueios, type Consulta, dataDe, diaPorExtenso, horaDe, naClinica, nomeDoPaciente, somarDias, TEXTO_DO_ESTADO, tituloDoPeriodo, type Visao,
+  type Agenda as DadosDaAgenda, agruparBloqueios, comDesativados, type Consulta, dataDe, diaPorExtenso, horaDe, naClinica, nomeDoPaciente, somarDias, TEXTO_DO_ESTADO, tituloDoPeriodo, type Visao,
 } from '@/dominio/agenda';
 import { type Clinica, nomeDoMedico } from '@/dominio/clinica';
 import { cn } from '../cn';
@@ -57,11 +57,14 @@ export function Agenda({ clinica, periodo, agenda, falha, agora: doServidor, rel
   useReler(janela !== null);
 
   const semana = atual.visao === 'semana';
-  const visiveis = semana ? clinica.medicos.filter((m) => m.id === atual.medicoId) : clinica.medicos.filter((m) => !ocultos.includes(m.id));
+  const medicos = comDesativados(clinica.medicos, agenda?.consultas ?? []);
+  const visiveis = medicos.filter((m) => (semana ? m.id === atual.medicoId : !ocultos.includes(m.id)));
+  /** Para marcar ou ver a semana, só vale quem ainda atende. */
+  const principal = (clinica.medicos.find((m) => visiveis.some((v) => v.id === m.id)) ?? clinica.medicos[0]!).id;
   function alternarMedico(id: string) {
     if (semana) return ir({ medicoId: id });
     const novos = ocultos.includes(id) ? ocultos.filter((x) => x !== id) : [...ocultos, id];
-    setOcultos(novos.length === clinica.medicos.length ? [] : novos);
+    setOcultos(medicos.every((m) => novos.includes(m.id)) ? [] : novos);
   }
 
   const consulta = janela?.tipo === 'consulta' ? agenda?.consultas.find((c) => c.google_event_id === janela.id) : undefined;
@@ -98,20 +101,20 @@ export function Agenda({ clinica, periodo, agenda, falha, agora: doServidor, rel
         </div>
         <div role="group" aria-label="Visão" className="flex rounded-m bg-rebaixo p-0.75 max-md:hidden">
           {(['dia', 'semana'] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={atual.visao === v} onClick={() => atual.visao !== v && ir({ visao: v, medicoId: visiveis[0]?.id ?? atual.medicoId })} className={cn('h-7.5 rounded-p px-3.5 capitalize transition-colors', atual.visao === v ? 'bg-superficie font-medium shadow-baixa' : 'text-suave hover:text-tinta')}>
+            <button key={v} type="button" aria-pressed={atual.visao === v} onClick={() => atual.visao !== v && ir({ visao: v, medicoId: principal })} className={cn('h-7.5 rounded-p px-3.5 capitalize transition-colors', atual.visao === v ? 'bg-superficie font-medium shadow-baixa' : 'text-suave hover:text-tinta')}>
               {v}
             </button>
           ))}
         </div>
         {atual.data !== hoje && <Botao className="md:hidden" onClick={() => verDia(hoje)}>Hoje</Botao>}
         <Botao onClick={() => setJanela({ tipo: 'bloquear' })} aria-label="Bloquear horário" className="max-xl:w-9 max-xl:px-0 max-md:w-11"><CalendarOff aria-hidden /><span className="max-xl:hidden">Bloquear</span></Botao>
-        <Botao tipo="principal" onClick={() => setJanela({ tipo: 'nova', medicoId: visiveis[0]!.id, data: atual.data })} aria-label="Nova consulta" className="max-lg:w-9 max-lg:px-0 max-md:w-11"><Plus aria-hidden /><span className="max-lg:hidden">Nova consulta</span></Botao>
+        <Botao tipo="principal" onClick={() => setJanela({ tipo: 'nova', medicoId: principal, data: atual.data })} aria-label="Nova consulta" className="max-lg:w-9 max-lg:px-0 max-md:w-11"><Plus aria-hidden /><span className="max-lg:hidden">Nova consulta</span></Botao>
       </header>
 
       <div className="px-4 pb-2 md:hidden"><FaixaDeDias data={atual.data} hoje={hoje} aoIr={verDia} /></div>
-      {clinica.medicos.length > 1 && (
+      {medicos.length > 1 && (
         <div role="group" aria-label={semana ? 'Médico' : 'Médicos na tela'} className="flex shrink-0 gap-2 overflow-x-auto px-4 pt-0.5 pb-3 md:px-6">
-          {clinica.medicos.map((m) => {
+          {medicos.map((m) => {
             const ligado = visiveis.includes(m);
             return (
               <button key={m.id} type="button" aria-pressed={ligado} onClick={() => alternarMedico(m.id)} style={coresDe(clinica.medicos, m.id)} className={cn('flex h-8 shrink-0 items-center gap-2 rounded-full border bg-superficie px-3 transition-colors max-md:h-10', ligado ? 'border-linha-forte' : 'border-linha text-suave')}>

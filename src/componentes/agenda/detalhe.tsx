@@ -80,7 +80,7 @@ function Resumo({ consulta: c, clinica, agora, aoFechar, aoRemarcar }: Props & {
         <dl className="grid gap-3.5">
           <Linha termo="Quando"><span className="block first-letter:uppercase">{diaPorExtenso(dataDe(c.inicio))}</span>{horaDe(c.inicio)} às {horaDe(c.fim)}</Linha>
           <Linha termo="Médico">
-            {medico ? <span className="flex items-baseline gap-2" style={coresDe(clinica.medicos, medico.id)}><Ponto /><span>{nomeDoMedico(medico)}{medico.nome.trim() && <span className="block text-suave">{medico.especialidade}</span>}</span></span> : 'Fora da configuração da clínica'}
+            {medico ? <span className="flex items-baseline gap-2" style={coresDe(clinica.medicos, medico.id)}><Ponto /><span>{nomeDoMedico(medico)}{medico.nome.trim() && <span className="block text-suave">{medico.especialidade}</span>}</span></span> : <>{c.medico_nome}<span className="block text-suave">Não atende mais na clínica</span></>}
           </Linha>
           <Linha termo="Confirmação">{c.confirmada_em ? `Confirmou ${quandoCurto(c.confirmada_em, hoje)}` : 'Ainda não confirmou'}</Linha>
           <Linha termo="Lembrete">{textoDoLembrete(c, clinica, agora)}</Linha>

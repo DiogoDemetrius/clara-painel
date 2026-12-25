@@ -1,6 +1,7 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
 import type { Conversa, ConversaCompleta, Exclusao, Pedido } from '@/dominio/conversas';
+import type { CadastroDeMedicos, DadosDoMedico, MedicoCadastrado } from '@/dominio/medicos';
 import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 import { ErroDaApi, erroDaResposta, semConexao } from './erros';
 import type { BloqueioCriado, FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
@@ -17,6 +18,18 @@ export class DadosDaApi implements FonteDeDados {
 
   clinica() {
     return this.#chamar<Clinica>('GET', '/clinica');
+  }
+  medicos() {
+    return this.#chamar<CadastroDeMedicos>('GET', '/medicos');
+  }
+  criarMedico(corpo: DadosDoMedico) {
+    return this.#chamar<MedicoCadastrado>('POST', '/medicos', { corpo });
+  }
+  editarMedico(id: string, corpo: Partial<DadosDoMedico>) {
+    return this.#chamar<MedicoCadastrado>('PATCH', '/medicos/:id', { rota: { id }, corpo });
+  }
+  definirMedicoAtivo(id: string, ativo: boolean) {
+    return this.#chamar<MedicoCadastrado>('POST', ativo ? '/medicos/:id/reativar' : '/medicos/:id/desativar', { rota: { id } });
   }
   agenda(de: string, ate: string, medicoId?: string) {
     return this.#chamar<Agenda>('GET', '/agenda', { busca: { de, ate, medico_id: medicoId } });

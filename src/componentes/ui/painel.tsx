@@ -5,16 +5,17 @@ import { Dialog } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { Botao } from './botao';
 
-type Props = { aberto: boolean; aoFechar: () => void; titulo: string; subtitulo?: ReactNode; children: ReactNode; rodape?: ReactNode };
+type Props = { aberto: boolean; aoFechar: () => void; titulo: string; subtitulo?: ReactNode; children: ReactNode; rodape?: ReactNode; /** Um clique fora não joga fora um formulário longo. */ manterAberto?: boolean };
 
 /** Painel lateral no computador; folha que sobe de baixo no celular. */
-export function Painel({ aberto, aoFechar, titulo, subtitulo, children, rodape }: Props) {
+export function Painel({ aberto, aoFechar, titulo, subtitulo, children, rodape, manterAberto }: Props) {
   return (
     <Dialog.Root open={aberto} onOpenChange={(a) => !a && aoFechar()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 animate-surgir bg-veu" />
         <Dialog.Content
           aria-describedby={undefined}
+          onInteractOutside={(e) => manterAberto && e.preventDefault()}
           className="fixed z-40 flex flex-col overflow-hidden border border-linha bg-superficie shadow-alta max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[92dvh] max-md:animate-subir max-md:rounded-t-gg md:inset-y-3 md:right-3 md:w-[25rem] md:animate-deslizar md:rounded-gg"
         >
           <header className="flex items-start gap-3 px-6 pt-5 pb-4">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  agruparBloqueios, type Bloqueio, type Consulta, dataValida, diasDaSemanaVisiveis, estadoDaConsulta, faixaVisivel, foraDoExpediente, horarioMaisProximo,
+  agruparBloqueios, type Bloqueio, comDesativados, type Consulta, dataValida, diasDaSemanaVisiveis, estadoDaConsulta, faixaVisivel, foraDoExpediente, horarioMaisProximo,
   instanteNaClinica, limitesParaMarcar, mesEmSemanas, naClinica, periodoDoBloqueio, podeMarcarEm, quandoCurto, recorteNoDia, resumoDoDia, semanaDe, somarDias, textoDoLembrete, tituloDoPeriodo,
 } from '@/dominio/agenda';
 import type { Medico } from '@/dominio/clinica';
@@ -10,7 +10,7 @@ import { mesmoTelefone, mostrarTelefone, normalizarTelefone } from '@/dominio/te
 const SP = 'America/Sao_Paulo';
 const em = (s: string) => `${s}:00.000-03:00`;
 const c = (o: Partial<Consulta> = {}): Consulta => ({
-  google_event_id: '1', inicio: em('2027-01-12T09:00'), fim: em('2027-01-12T09:30'), status: 'agendada', medico_id: 'm', paciente: { telefone: '+5561900000101', nome: 'X' },
+  google_event_id: '1', inicio: em('2027-01-12T09:00'), fim: em('2027-01-12T09:30'), status: 'agendada', medico_id: 'm', medico_nome: 'M', paciente: { telefone: '+5561900000101', nome: 'X' },
   confirmada_em: null, lembrete_enviado_em: null, marcada_em: em('2027-01-01T09:00'), presenca: null, ...o,
 });
 const b = (o: Partial<Bloqueio> = {}): Bloqueio => ({
@@ -128,5 +128,13 @@ describe('telefone e prazo', () => {
   });
   it('prazo LGPD', () => {
     expect(['2027-01-10', '2027-01-12', '2027-01-13', '2027-01-14'].map((p) => textoDoPrazo(p, '2027-01-12').texto)).toEqual(['Venceu há 2 dias', 'Vence hoje', 'Vence amanhã', 'Vence em 2 dias']);
+  });
+});
+describe('médicos desativados na agenda', () => {
+  it('aparecem só se têm consulta no período, sem dia para marcar', () => {
+    expect(comDesativados([medico], [c()])).toEqual([medico]);
+    const todos = comDesativados([medico], [c(), c({ medico_id: 'antigo', medico_nome: 'Dra. Antiga' }), c({ medico_id: 'antigo', medico_nome: 'Dra. Antiga' })]);
+    expect(todos.map((m) => m.nome)).toEqual(['', 'Dra. Antiga']);
+    expect(podeMarcarEm(todos[1]!, '2027-01-12', { de: '2027-01-01', ate: '2027-02-01' })).toBe(false);
   });
 });

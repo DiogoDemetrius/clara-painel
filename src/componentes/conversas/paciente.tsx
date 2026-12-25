@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { dataDe, estadoDaConsulta, jaComecou, quandoCurto } from '@/dominio/agenda';
-import { type Clinica, nomeDoMedico } from '@/dominio/clinica';
+import type { Clinica } from '@/dominio/clinica';
 import type { ConsultaDaConversa, ConversaCompleta } from '@/dominio/conversas';
 import { CorrigirNome } from '../pedidos/corrigir';
 import { ExcluirDados } from '../pedidos/excluir';
@@ -41,14 +41,13 @@ function Consultas({ titulo, vazio, lista, clinica, agora, hoje }: { titulo: str
       {!lista.length && <p className="mt-0.5">{vazio}</p>}
       <ul>
         {lista.map((c) => {
-          const m = clinica.medicos.find((x) => x.id === c.medico_id);
           return (
             <li key={c.google_event_id} style={coresDe(clinica.medicos, c.medico_id)} className="border-linha not-first:border-t">
               <Link href={`/agenda?data=${dataDe(c.inicio)}`} className="group -mx-2 flex items-center gap-3 rounded-p px-2 py-2.5 hover:bg-rebaixo">
                 <Ponto />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium first-letter:uppercase">{quandoCurto(c.inicio, hoje)}</span>
-                  <span className="block truncate text-legenda text-suave">{m ? nomeDoMedico(m) : 'Médico fora da configuração'}</span>
+                  <span className="block truncate text-legenda text-suave">{c.medico_nome}</span>
                   <EstadoDaConsulta curto estado={estadoDaConsulta(c, agora)} className="mt-0.5 text-legenda" />
                 </span>
                 <ArrowRight className="size-4 text-suave" aria-hidden /><span className="sr-only">Ver na agenda</span>

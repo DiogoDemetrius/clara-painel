@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Agenda' };
 export default async function PaginaDaAgenda({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const u = await exigirSessao();
   const [p, c] = await Promise.all([searchParams, clinica(u)]);
-  if (!c.medicos.length) return <EstadoVazio icone={Stethoscope} titulo="Nenhum médico por aqui">A agenda aparece quando houver médicos na configuração da clínica.</EstadoVazio>;
+  if (!c.medicos.length) return <EstadoVazio icone={Stethoscope} titulo="Nenhum médico por aqui">A agenda aparece quando houver um médico ativo. Quem administra o painel cadastra em Médicos.</EstadoVazio>;
   const instante = agora();
   const data = dataValida(p.data) ? p.data : naClinica(instante, c.fuso).data;
   const visao: Visao = p.visao === 'semana' ? 'semana' : 'dia';

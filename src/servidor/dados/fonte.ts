@@ -1,6 +1,7 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
 import type { Conversa, ConversaCompleta, Exclusao, Pedido } from '@/dominio/conversas';
+import type { CadastroDeMedicos, DadosDoMedico, MedicoCadastrado } from '@/dominio/medicos';
 import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 
 export type NovaConsulta = { telefone: string; nome: string; medico_id: string; inicio: string };
@@ -11,6 +12,12 @@ export type FiltroDeConversas = { busca?: string; pausadas?: boolean; limite?: n
 /** O que as telas podem pedir. Há duas versões: a API de gestão e a demonstração. */
 export interface FonteDeDados {
   clinica(): Promise<Clinica>;
+  /** Todos, com os desativados. */
+  medicos(): Promise<CadastroDeMedicos>;
+  criarMedico(m: DadosDoMedico): Promise<MedicoCadastrado>;
+  /** Só os campos que mudaram. */
+  editarMedico(id: string, m: Partial<DadosDoMedico>): Promise<MedicoCadastrado>;
+  definirMedicoAtivo(id: string, ativo: boolean): Promise<MedicoCadastrado>;
   agenda(de: string, ate: string, medicoId?: string): Promise<Agenda>;
   horarios(data: string, medicoId: string): Promise<HorariosLivres>;
   marcar(c: NovaConsulta): Promise<{ google_event_id: string; rotulo: string }>;

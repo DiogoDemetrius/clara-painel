@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, Ellipsis, History, House, type LucideIcon, MessagesSquare, ShieldCheck, TriangleAlert, Users } from 'lucide-react';
+import { CalendarDays, Ellipsis, History, House, type LucideIcon, MessagesSquare, ShieldCheck, Stethoscope, TriangleAlert, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from './cn';
@@ -14,6 +14,7 @@ const DO_DIA: Item[] = [
   { href: '/pedidos', texto: 'Pedidos', icone: ShieldCheck },
 ];
 const DO_ADMIN: Item[] = [
+  { href: '/medicos', texto: 'Médicos', icone: Stethoscope },
   { href: '/equipe', texto: 'Equipe', icone: Users },
   { href: '/alertas', texto: 'Alertas', icone: TriangleAlert },
   { href: '/auditoria', texto: 'Auditoria', icone: History },

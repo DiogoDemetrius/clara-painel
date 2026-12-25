@@ -43,7 +43,7 @@ test('alertas e auditoria não mandam dado de paciente ao navegador', async ({ p
 test('recepção não entra em alertas nem auditoria', async ({ page }) => {
   await abrirDemo(page, '/', 'recepção');
   await expect(page.getByRole('link', { name: 'Auditoria' })).toHaveCount(0);
-  for (const r of ['/alertas', '/auditoria']) { await page.goto(DEMO + r); await expect(page).toHaveURL(`${DEMO}/`); }
+  for (const r of ['/alertas', '/auditoria', '/medicos']) { await page.goto(DEMO + r); await expect(page).toHaveURL(`${DEMO}/`); }
 });
 
 test('na demonstração, o que a pessoa faz aparece na auditoria, pelo menu do celular', async ({ page }) => {

@@ -16,6 +16,10 @@ describe('auditoria', () => {
     expect(ler('POST', '/privacidade/7/atender')).toBe('Atendeu um pedido LGPD, nº 7');
     expect(ler('DELETE', '/bloqueios/x?medico_id=a')).toBe('Removeu um bloqueio');
     expect(ler('PATCH', '/pacientes/5561999990142')).toBe('Corrigiu o nome de um paciente, final 0142');
+    expect(ler('POST', '/medicos')).toBe('Cadastrou um médico');
+    expect(ler('PATCH', '/medicos/dra-lucia-ramos')).toBe('Editou um médico, dra-lucia-ramos');
+    expect(ler('POST', '/medicos/dra-lucia-ramos/desativar')).toBe('Desativou um médico, dra-lucia-ramos');
+    expect(ler('PATCH', '/medicos/5561999990142')).toBe('Editou um médico');
     expect(ler('PATCH', '/novidade/5561999990142')).toBe('Fez outra mudança');
   });
   it('nunca devolve telefone completo, busca ou identificador', () => {

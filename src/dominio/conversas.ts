@@ -12,7 +12,7 @@ export type Conversa = {
 };
 /** `clara` vazio: a mensagem chegou com a conversa pausada. */
 export type Turno = { paciente: string; clara: string; em: string };
-export type ConsultaDaConversa = Pick<Consulta, 'google_event_id' | 'inicio' | 'fim' | 'status' | 'medico_id' | 'confirmada_em' | 'presenca'>;
+export type ConsultaDaConversa = Pick<Consulta, 'google_event_id' | 'inicio' | 'fim' | 'status' | 'medico_id' | 'medico_nome' | 'confirmada_em' | 'presenca'>;
 export type ConversaCompleta = {
   telefone: string;
   paciente: {

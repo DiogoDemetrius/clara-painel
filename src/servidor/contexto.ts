@@ -49,11 +49,16 @@ export const agora = () => (ambiente().MODO_DEMONSTRACAO ? agoraDaDemonstracao()
 
 /** GET /clinica muda pouco: fica um minuto na memória. Não tem dado de paciente. */
 export async function clinica(usuario: Quem): Promise<Clinica> {
+  // Na demonstração cada visitante tem os seus médicos.
+  if (ambiente().MODO_DEMONSTRACAO) return dados(usuario).clinica();
   if (g.clinica && g.clinica.ate > Date.now()) return g.clinica.valor;
   const valor = await dados(usuario).clinica();
   g.clinica = { valor, ate: Date.now() + 60_000 };
   return valor;
 }
+
+/** Depois de mexer nos médicos, a próxima tela já lê os novos. */
+export const esquecerClinica = () => { g.clinica = undefined; };
 
 const NOME_PADRAO = 'Painel da clínica';
 const esperar = (ms: number) => new Promise<never>((_, erro) => setTimeout(() => erro(new Error('demorou')), ms).unref());

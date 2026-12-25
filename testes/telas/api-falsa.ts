@@ -8,6 +8,10 @@ const CLINICA = {
   antecedencia_minima_horas: 2, janela_agendamento_dias: 30, lembretes: { ativos: true, horas_antes: 24 },
   medicos: [{ id: 'principal', nome: '', especialidade: 'Nutrologia', duracao_minutos: 40, horarios: { seg: e, ter: e, qua: e, qui: e, sex: e, sab: null, dom: null } }],
 };
+// Cadastro de médicos de quem testa essa tela.
+const VAZIO = { nome: '', atende: '', calendar_id: '', duracao_minutos: null, intervalo_minutos: null, valores: null, horarios: null, ativo: true, consultas_futuras: 0 };
+const MEDICOS: Record<string, unknown>[] = [{ ...VAZIO, id: 'principal', especialidade: 'Nutrologia', consultas_futuras: 2 }];
+const pedidosDeMedico: unknown[] = [];
 let pego = false;
 // Pedidos LGPD só para quem testa essa tela; para os outros, a rota fica fora do ar.
 const pedido = (id: number, tipo: string, final: string) => ({ id, tipo, telefone: `+556190000${final}`, nome: null as string | null, detalhe: `Pedido ${id}`, criado_em: '2027-01-04T09:00:00.000-03:00', prazo: '2027-01-19', atendido_em: null as string | null, atendido_por: null as string | null, nota: null as string | null });
@@ -20,11 +24,30 @@ createServer((req, res) => {
   const responder = (status: number, corpo: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(corpo));
   if (req.url === '/pronta') return responder(200, {});
   if (req.url === '/chegou-mensagem') { novas++; return responder(200, {}); }
+  if (req.url === '/pedidos-de-medico') return responder(200, pedidosDeMedico);
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return responder(401, { message: 'Unauthorized' });
   if (!req.headers['x-gestao-usuario']) return responder(400, { message: 'falta usuario' });
   if (req.url === '/gestao/v1/clinica') return responder(200, CLINICA);
   const rota = new URL(req.url!, 'http://x');
   const data = rota.searchParams.get('data') ?? rota.searchParams.get('de') ?? '';
+  if (rota.pathname === '/gestao/v1/agenda' && data === '2025-02-04') {
+    const x = { google_event_id: 'antiga', inicio: `${data}T09:00:00.000-03:00`, fim: `${data}T09:40:00.000-03:00`, status: 'agendada', medico_id: 'saiu', medico_nome: 'Dr. Que Saiu', paciente: { telefone: '+5561900007777', nome: 'Paciente Antigo' }, confirmada_em: null, lembrete_enviado_em: null, marcada_em: `${data}T08:00:00.000-03:00`, presenca: null };
+    return responder(200, { de: data, ate: data, consultas: [x], bloqueios: [] });
+  }
+  if (rota.pathname.startsWith('/gestao/v1/medicos')) {
+    const id = rota.pathname.split('/')[4];
+    if (req.method === 'GET') return responder(200, { itens: MEDICOS, padrao: { duracao_minutos: 40, intervalo_minutos: 10, valores: '', horarios: CLINICA.medicos[0]!.horarios }, nao_atende: 'Emergências', email_da_agenda: 'clara@testes.example' });
+    let corpo = '';
+    return void req.on('data', (x) => (corpo += x)).on('end', () => {
+      const dados = JSON.parse(corpo || '{}');
+      pedidosDeMedico.push([req.method, rota.pathname.replace('/gestao/v1', ''), dados]);
+      if (dados.calendar_id) return responder(422, { codigo: 'agenda_sem_acesso', mensagem: 'Não consegui acessar essa agenda. Compartilhe-a com clara@testes.example.' });
+      const m = req.method === 'POST' && !id ? { ...VAZIO, id: 'novo' } : MEDICOS.find((x) => x.id === id)!;
+      Object.assign(m, dados);
+      if (!id) MEDICOS.push(m);
+      responder(id ? 200 : 201, m);
+    });
+  }
   if (rota.pathname === '/gestao/v1/agenda') return data === '2030-01-01' ? responder(500, { message: 'x' }) : responder(200, { de: data, ate: data, consultas: [], bloqueios: [] });
   if (rota.pathname === '/gestao/v1/horarios')
     return responder(200, { data, horarios: ['09:00', '10:00', '11:00'].filter((h) => !(pego && h === '09:00')).map((h) => ({ inicio: `${data}T${h}:00.000-03:00`, rotulo: h })) });

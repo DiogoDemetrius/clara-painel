@@ -83,7 +83,7 @@ export function Equipe({ pessoas, meuId }: { pessoas: Usuario[]; meuId: number }
             inicial="recepcao"
             opcoes={[
               { valor: 'recepcao', texto: PERFIS.recepcao, nota: 'Agenda, conversas e pedidos LGPD.' },
-              { valor: 'admin', texto: PERFIS.admin, nota: 'Tudo isso, mais equipe, alertas e auditoria.' },
+              { valor: 'admin', texto: PERFIS.admin, nota: 'Tudo isso, mais médicos, equipe, alertas e auditoria.' },
             ]}
           />
           {erro && <Recado>{erro}</Recado>}

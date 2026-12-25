@@ -12,13 +12,16 @@ describe('proteção', () => {
     const paginas = doPainel.filter((f) => /\/(page|layout)\.tsx$/.test(f));
     expect(paginas.length).toBeGreaterThan(8);
     for (const f of paginas) expect(ler(f), f).toMatch(/await exigir(Sessao|Admin)\(\)/);
-    for (const r of ['equipe', 'alertas', 'auditoria']) expect(ler(`src/app/(painel)/${r}/page.tsx`), r).toContain('await exigirAdmin()');
+    for (const r of ['equipe', 'medicos', 'alertas', 'auditoria']) expect(ler(`src/app/(painel)/${r}/page.tsx`), r).toContain('await exigirAdmin()');
   });
   it('toda ação do painel confere o login antes de qualquer coisa', () => {
     const acoes = arquivos('src').filter((f) => /^'use server'/.test(ler(f)) && f.includes('(painel)'));
     expect(acoes.length).toBeGreaterThan(3);
     for (const f of acoes)
       for (const [, nome, corpo] of ler(f).matchAll(/export async function (\w+)[^\n]*\{\n([^\n]*)/g)) expect(corpo, `${f}: ${nome}`).toMatch(/return com(Sessao|oAdmin)\(/);
+  });
+  it('só administrador mexe em médicos e na equipe', () => {
+    for (const r of ['equipe', 'medicos']) expect(ler(`src/app/(painel)/${r}/acoes.ts`), r).not.toContain('comSessao');
   });
   it('toda rota com dados confere o login', () => {
     const rotas = arquivos('src/app').filter((f) => f.endsWith('route.ts') && !/\/(saude|marca)\//.test(f));

@@ -25,6 +25,11 @@ const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown>
   { nome: 'auditoria', rota: '/auditoria' },
   { nome: 'pedidos-corrigir', rota: '/pedidos', abrir: (p) => p.getByRole('button', { name: 'Corrigir nome' }).click() },
   { nome: 'menu-mais', rota: '/', abrir: async (p) => { const b = p.getByRole('button', { name: 'Mais' }); if (await b.isVisible()) await b.click(); } },
+  { nome: 'medicos', rota: '/medicos' },
+  { nome: 'medicos-novo', rota: '/medicos', abrir: (p) => p.getByRole('button', { name: 'Novo médico' }).click() },
+  { nome: 'medicos-horarios', rota: '/medicos', abrir: async (p) => { await p.getByRole('button', { name: /Lívia Nakamura, editar/ }).click(); await p.getByText('Dias e horários').last().scrollIntoViewIfNeeded(); await p.getByRole('group', { name: 'Quarta' }).scrollIntoViewIfNeeded(); } },
+  { nome: 'medicos-agenda', rota: '/medicos', abrir: async (p) => { await p.getByRole('button', { name: 'Novo médico' }).click(); await p.getByLabel('O que atende').fill('Cirurgia plástica'); await p.getByText('Em uma agenda própria').click(); await p.getByLabel('ID da agenda').scrollIntoViewIfNeeded(); } },
+  { nome: 'medicos-desativar', rota: '/medicos', abrir: async (p) => { await p.getByRole('button', { name: 'Opções de Dr. Caio Menezes' }).click(); await p.getByRole('menuitem', { name: 'Desativar' }).click(); } },
   { nome: 'equipe', rota: '/equipe' },
   { nome: 'equipe-nova', rota: '/equipe', abrir: (p) => p.getByRole('button', { name: 'Nova pessoa' }).click() },
   { nome: 'conta', rota: '/', abrir: (p) => p.getByRole('button', { name: /^Conta de/ }).click() },
@@ -47,6 +52,9 @@ async function conferir(page: Page, arquivo: string) {
   await page.screenshot({ path: `capturas/${arquivo}.png` });
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra, 'rolagem lateral').toBeLessThanOrEqual(0);
+  // Nada vaza da folha do formulário.
+  if (arquivo.startsWith('medicos-'))
+    expect(await page.getByRole('dialog').locator('div:has(> form)').evaluateAll((e) => e.filter((x) => x.scrollWidth > x.clientWidth || [...x.querySelectorAll('form *:not(.sr-only)')].some((y) => y.getBoundingClientRect().right > x.querySelector('form')!.getBoundingClientRect().right + 1)).length), 'campo cortado').toBe(0);
   // Botões do topo da agenda numa linha só, e a legenda sempre à vista no computador.
   if (arquivo.startsWith('agenda-dia')) {
     const topos = await page.locator('main header button:visible').evaluateAll((b) => b.map((x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; }));

@@ -6,7 +6,7 @@ import { normalizarTelefone } from '@/dominio/telefone';
 import { dados, type Quem } from './contexto';
 import { ErroDaApi } from './dados/erros';
 import type { FonteDeDados } from './dados/fonte';
-import { exigirSessao } from './sessao';
+import { exigirAdmin, exigirSessao } from './sessao';
 
 export function lerTelefone(v: unknown) {
   const t = typeof v === 'string' && v.length <= 40 ? normalizarTelefone(v) : undefined;
@@ -16,7 +16,14 @@ export function lerTelefone(v: unknown) {
 
 /** Confere o login, traduz o erro da API e, se algo mudou, atualiza as telas. */
 export async function comSessao<T extends object>(muda: boolean, fn: (d: FonteDeDados, u: Quem) => Promise<T>): Promise<Resultado<T>> {
-  const u = await exigirSessao();
+  return chamar(await exigirSessao(), muda, fn);
+}
+/** Igual, só para administradores. */
+export async function comoAdmin<T extends object>(muda: boolean, fn: (d: FonteDeDados, u: Quem) => Promise<T>): Promise<Resultado<T>> {
+  return chamar(await exigirAdmin(), muda, fn);
+}
+
+async function chamar<T extends object>(u: Quem, muda: boolean, fn: (d: FonteDeDados, u: Quem) => Promise<T>): Promise<Resultado<T>> {
   try {
     const r = await fn(dados(u), u);
     if (muda) revalidatePath('/', 'layout');

@@ -11,6 +11,8 @@ export type Consulta = {
   fim: string;
   status: 'agendada' | 'remarcada' | 'cancelada';
   medico_id: string;
+  /** Vem também de médico desativado, que não está mais em GET /clinica. */
+  medico_nome: string;
   paciente: { telefone: string; nome: string | null };
   confirmada_em: string | null;
   lembrete_enviado_em: string | null;
@@ -208,6 +210,16 @@ export function foraDoExpediente(e: Expediente | null, faixa: { de: number; ate:
     { de: paraMinutos(e.fim), ate: faixa.ate, tipo: 'fora' as const },
   ];
   return trechos.filter((t) => t.ate > t.de);
+}
+
+/**
+ * Os ativos e, no fim, os desativados com consulta no período: o que já foi atendido continua à vista.
+ * Sem expediente, ninguém marca com eles.
+ */
+export function comDesativados(medicos: Medico[], consultas: Pick<Consulta, 'medico_id' | 'medico_nome'>[]): Medico[] {
+  const fora = new Map(consultas.filter((c) => !medicos.some((m) => m.id === c.medico_id)).map((c) => [c.medico_id, c.medico_nome]));
+  const nunca = Object.fromEntries(DIAS.map((d) => [d, null])) as Medico['horarios'];
+  return [...medicos, ...[...fora].map(([id, nome]) => ({ id, nome, especialidade: 'Não atende mais', duracao_minutos: 30, horarios: nunca }))];
 }
 
 type Coluna = { medico: Medico; data: string };
