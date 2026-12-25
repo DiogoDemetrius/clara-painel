@@ -9,7 +9,7 @@ import { agoraDaDemonstracao, DadosDeDemonstracao, EQUIPE_DEMO } from './dados/d
 import type { FonteDeDados } from './dados/fonte';
 import { Usuarios } from './usuarios';
 
-type Guardado = { usuarios?: Promise<Usuarios>; demo?: DadosDeDemonstracao; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
+type Guardado = { usuarios?: Promise<Usuarios>; demo?: DadosDeDemonstracao; codigoDaDemo?: string; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
 // Um só por processo, mesmo com o Next carregando este módulo mais de uma vez.
 const global = globalThis as typeof globalThis & { __painel?: Guardado };
 const g = (global.__painel ??= {});
@@ -27,9 +27,22 @@ export function usuarios() {
   }));
 }
 
+/**
+ * Em desenvolvimento o código muda com o servidor aberto, e a instância guardada ficaria sem os métodos novos.
+ * Compara o texto da classe, e não `instanceof`, porque o Next pode carregar mais de uma cópia dela.
+ */
+function demonstracao() {
+  if (process.env.NODE_ENV === 'development') {
+    const codigo = String(DadosDeDemonstracao);
+    if (g.codigoDaDemo !== codigo) g.demo = undefined;
+    g.codigoDaDemo = codigo;
+  }
+  return (g.demo ??= new DadosDeDemonstracao());
+}
+
 export function dados(usuario: Pick<Usuario, 'email'>): FonteDeDados {
   const a = ambiente();
-  if (a.MODO_DEMONSTRACAO) return (g.demo ??= new DadosDeDemonstracao());
+  if (a.MODO_DEMONSTRACAO) return demonstracao();
   return new DadosDaApi({ url: a.GESTAO_URL, token: a.GESTAO_TOKEN, usuario: usuario.email });
 }
 
