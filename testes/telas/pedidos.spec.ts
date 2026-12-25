@@ -51,7 +51,7 @@ test('exclui ligado ao pedido, com falhas no caminho, e atende com nota', async 
   await expect(pedido(3)).toHaveCount(0);
   await page.getByRole('link', { name: 'Atendidos' }).click();
   await expect(pedido(3)).toContainText('Lia: Cópia enviada');
-  await expect(pedido(1)).toContainText('Lia: Dados excluídos pelo painel. 1 consulta futura cancelada, 2 passadas sem o nome na agenda e 1 troca de mensagens apagada.');
+  await expect(pedido(1)).toContainText('Lia: Dados excluídos pelo painel. 1 consulta futura cancelada, 2 passadas sem o nome na agenda e 1 mensagem apagada.');
 });
 
 test('exclui a partir da conversa e volta para a lista', async ({ page }) => {
@@ -62,7 +62,7 @@ test('exclui a partir da conversa e volta para a lista', async ({ page }) => {
   await page.locator('main').getByRole('link', { name: 'Nair Quintela' }).click();
   await page.getByRole('button', { name: 'Dados do paciente' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Excluir dados' }).click();
-  await expect(janela(page).getByRole('list', { name: 'O que será apagado' })).toContainText('com a Clara');
+  await expect(janela(page).getByRole('list', { name: 'O que será apagado' })).toContainText('Toda a conversa');
   const rotulo = await janela(page).getByText(/4 últimos números/).innerText();
   await confirmar(page, rotulo.slice(-4));
   await janela(page).getByRole('button', { name: 'Excluir tudo' }).click();

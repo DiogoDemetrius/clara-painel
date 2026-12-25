@@ -1,6 +1,6 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
-import type { Conversa, ConversaCompleta, Exclusao, Pedido } from '@/dominio/conversas';
+import type { Conversa, ConversaCompleta, Exclusao, Mensagem, Pedido } from '@/dominio/conversas';
 import type { CadastroDeMedicos, DadosDoMedico, MedicoCadastrado } from '@/dominio/medicos';
 import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 import { ErroDaApi, erroDaResposta, semConexao } from './erros';
@@ -60,11 +60,17 @@ export class DadosDaApi implements FonteDeDados {
   }
   conversas(f: FiltroDeConversas) {
     return this.#chamar<{ itens: Conversa[] }>('GET', '/conversas', {
-      busca: { busca: f.busca || undefined, pausadas: f.pausadas ? 'true' : undefined, limite: f.limite?.toString(), deslocamento: f.deslocamento?.toString() },
+      busca: { busca: f.busca || undefined, pausadas: f.pausadas ? 'true' : undefined, aguardando: f.aguardando ? 'true' : undefined, limite: f.limite?.toString(), deslocamento: f.deslocamento?.toString() },
     });
   }
-  conversa(telefone: string) {
-    return this.#chamar<ConversaCompleta>('GET', '/conversas/:telefone', { rota: { telefone } });
+  conversa(telefone: string, f: { limite?: number; antes_de?: number } = {}) {
+    return this.#chamar<ConversaCompleta>('GET', '/conversas/:telefone', { rota: { telefone }, busca: { limite: f.limite?.toString(), antes_de: f.antes_de?.toString() } });
+  }
+  enviarMensagem(telefone: string, texto: string, idCliente: string) {
+    return this.#chamar<Mensagem>('POST', '/conversas/:telefone/mensagens', { rota: { telefone }, corpo: { texto, id_cliente: idCliente } });
+  }
+  reenviarMensagem(telefone: string, id: number) {
+    return this.#chamar<Mensagem>('POST', '/conversas/:telefone/mensagens/:id/reenviar', { rota: { telefone, id: String(id) } });
   }
   pausar(telefone: string) {
     return this.#chamar('POST', '/conversas/:telefone/pausar', { rota: { telefone } });
@@ -90,6 +96,14 @@ export class DadosDaApi implements FonteDeDados {
   }
   auditoria({ limite, deslocamento, ate_id, usuario, de, ate }: FiltroDaAuditoria) {
     return this.#chamar<{ itens: Acesso[] }>('GET', '/auditoria', { busca: { limite: String(limite), deslocamento: deslocamento?.toString(), ate_id: ate_id?.toString(), usuario, de, ate } });
+  }
+
+  /** Fica aberta até `fim`. Quem lê é a Central, uma só para todo o painel. */
+  async eventos(fim: AbortSignal) {
+    const { url, token, usuario } = this.#config;
+    const r = await fetch(`${url}/eventos`, { headers: { authorization: `Bearer ${token}`, 'x-gestao-usuario': usuario, accept: 'text/event-stream' }, cache: 'no-store', redirect: 'error', signal: fim });
+    if (!r.ok || !r.body) { await r.body?.cancel(); throw semConexao(); }
+    return r.body;
   }
 
   /**

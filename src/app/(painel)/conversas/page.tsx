@@ -4,5 +4,5 @@ import { exigirSessao } from '@/servidor/sessao';
 
 export default async function PaginaDasConversas() {
   await exigirSessao();
-  return <div className="my-auto"><EstadoVazio icone={MessagesSquare} titulo="Escolha uma conversa">Aqui você lê o que a Clara conversou e pode assumir o atendimento.</EstadoVazio></div>;
+  return <div className="my-auto"><EstadoVazio icone={MessagesSquare} titulo="Escolha uma conversa">Aqui você acompanha a Clara e responde ao paciente quando precisar.</EstadoVazio></div>;
 }

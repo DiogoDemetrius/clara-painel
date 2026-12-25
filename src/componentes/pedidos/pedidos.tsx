@@ -10,6 +10,7 @@ import { MAX_NOTA, ORIENTACAO, type Pedido, TEXTO_DO_PEDIDO, textoDoPrazo } from
 import { mostrarTelefone } from '@/dominio/telefone';
 import { cn } from '../cn';
 import { CopiarTelefone } from '../telefone';
+import { useAvisos } from '../ao-vivo';
 import { useReler } from '../tempo';
 import { Cabecalho, EstadoVazio, Recado } from '../ui/basicos';
 import { Botao } from '../ui/botao';
@@ -24,6 +25,7 @@ export type PedidoNaTela = Pedido & { ref: string };
 export function Pedidos({ itens, atendidos, hoje }: { itens: PedidoNaTela[]; atendidos: boolean; hoje: string }) {
   const [atendendo, setAtendendo] = useState<PedidoNaTela>();
   useReler(!!atendendo);
+  useAvisos((a) => a.tipo === 'pedido', !!atendendo);
   return (
     <div className="px-4 pb-10 md:px-6">
       <Cabecalho titulo="Pedidos LGPD">

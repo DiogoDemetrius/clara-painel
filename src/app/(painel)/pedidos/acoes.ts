@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { finalDoTelefone, MAX_NOME, MAX_NOTA, notaDaExclusao } from '@/dominio/conversas';
+import { finalDoTelefone, MAX_MENSAGENS, MAX_NOME, MAX_NOTA, notaDaExclusao } from '@/dominio/conversas';
 import { mesmoTelefone } from '@/dominio/telefone';
 import { comSessao, lerTelefone } from '@/servidor/acao';
 import { agora } from '@/servidor/contexto';
@@ -28,9 +28,9 @@ export async function previaDaExclusao(telefone: string) {
   return comSessao(false, async (d): Promise<{ previa: Previa | null }> => {
     const t = lerTelefone(telefone);
     try {
-      const c = await d.conversa(t);
+      const c = await d.conversa(t, { limite: MAX_MENSAGENS });
       const consultas = c.consultas.filter((x) => x.status !== 'cancelada' && Date.parse(x.inicio) > agora()).toSorted((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
-      return { previa: { nome: c.paciente?.nome ?? null, mensagens: c.turnos.length, consultas: consultas.map((x) => ({ id: x.google_event_id, inicio: x.inicio, medico: x.medico_nome })) } };
+      return { previa: { nome: c.paciente?.nome ?? null, mensagens: c.mensagens.length, consultas: consultas.map((x) => ({ id: x.google_event_id, inicio: x.inicio, medico: x.medico_nome })) } };
     } catch (e) {
       if (e instanceof ErroDaApi && e.codigo === 'conversa_nao_encontrada') return { previa: null };
       throw e;

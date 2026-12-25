@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { excluirPaciente, type Previa, previaDaExclusao } from '@/app/(painel)/pedidos/acoes';
 import { quandoCurto } from '@/dominio/agenda';
-import { finalDoTelefone, trocas } from '@/dominio/conversas';
+import { finalDoTelefone, contarMensagens } from '@/dominio/conversas';
 import { mostrarTelefone } from '@/dominio/telefone';
 import { Recado } from '../ui/basicos';
 import { Botao } from '../ui/botao';
@@ -65,7 +65,7 @@ function Confirmar({ telefone, hoje, previa: p, aoFechar }: { telefone: string; 
       <form onSubmit={(e) => { e.preventDefault(); if (confere && avisou && !ocupado) excluir(); }} className="grid gap-4">
         <ul aria-label="O que será apagado" className="grid gap-2.5 rounded-m bg-rebaixo px-4 py-3.5 [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-suave [&>li]:flex [&>li]:gap-2.5">
           <li><UserRoundX aria-hidden />{p.nome ? 'Cadastro, triagem e histórico de consultas' : 'Registro deste telefone'}</li>
-          {p.mensagens > 0 && <li><MessageSquareX aria-hidden />{trocas(p.mensagens)} com a Clara</li>}
+          {p.mensagens > 0 && <li><MessageSquareX aria-hidden />{`Toda a conversa, ${contarMensagens(p.mensagens)}`}</li>}
           {p.consultas.map((c) => <li key={c.id}><CalendarX2 aria-hidden /><span>Consulta {quandoCurto(c.inicio, hoje)}{c.medico && `, ${c.medico}`}, será cancelada</span></li>)}
         </ul>
         <p className="text-legenda text-pretty text-suave">O prontuário não muda. As consultas que já passaram ficam no Google Agenda sem o nome, só para a clínica não perder o histórico.</p>

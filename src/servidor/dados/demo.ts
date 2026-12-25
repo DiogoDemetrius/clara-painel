@@ -3,9 +3,10 @@ import { type DadosDoMedico, type MedicoCadastrado, type Padrao, problemaDosHora
 import {
   type Bloqueio, type Consulta, dataDe, diaDaSemana, diaPorExtenso, expedienteNoDia, horaDe, instanteNaClinica, naClinica, paraHora, paraMinutos, type Presenca, somarDias,
 } from '@/dominio/agenda';
-import type { Conversa, ConversaCompleta, Pedido, TipoDePedido } from '@/dominio/conversas';
+import type { Conversa, ConversaCompleta, Mensagem, Pedido, TipoDePedido } from '@/dominio/conversas';
 import { mesmoTelefone } from '@/dominio/telefone';
-import { DESCONHECIDOS, type Fala, falasComPessoa, falasDaMarcacao, falasDoAssunto, falasDoDesconhecido, falasDoLembrete, falasDoPedido, motivoDe } from './demo-conversas';
+import type { Aviso } from '../avisos';
+import { AO_VIVO, DESCONHECIDOS, DA_EQUIPE, type Fala, falasComPessoa, falasDaMarcacao, falasDoAssunto, falasDoDesconhecido, falasDoLembrete, falasDoPedido, mensagensDaFala, motivoDe, RESPOSTAS } from './demo-conversas';
 import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 import { acessosIniciais, alertasIniciais } from './demo-registros';
 import { ErroDaApi } from './erros';
@@ -68,7 +69,7 @@ const ROTINA: { dia: number; medico: string | null; de: string; ate: string; tit
 ];
 const HORA = 3_600_000;
 /** Quem pediu para falar com uma pessoa, e há quantos minutos. */
-const COM_A_EQUIPE = [[20, 35], [36, 10], [15, 20]] as const;
+const COM_A_EQUIPE = [[20, 35, 2], [36, 10, 1], [15, 20, 0]] as const;
 /** Pedidos LGPD: paciente, tipo, há quantos dias e, se já atendido, a resposta. */
 const PEDIDOS: { i: number; tipo: TipoDePedido; dias: number; detalhe: string; atendido?: { dias: number; por: string; nota: string } }[] = [
   { i: 41, tipo: 'exclusao', dias: 13, detalhe: 'Mudou de cidade e pediu para apagar os dados.' },
@@ -78,6 +79,8 @@ const PEDIDOS: { i: number; tipo: TipoDePedido; dias: number; detalhe: string; a
   { i: 44, tipo: 'acesso', dias: 34, detalhe: 'Pediu uma cópia dos dados do cadastro.', atendido: { dias: 29, por: 'marcelo@clinica-aurora.example', nota: 'Cópia enviada pelo celular da clínica.' } },
 ];
 
+/** `em` em milissegundos, para ordenar. */
+type Guardada = Omit<Mensagem, 'em'> & { em: number };
 type Interna = Omit<Consulta, 'medico_nome'> & { /** Sorteio fixo da consulta. */ sorte: number };
 
 /** Número fixo entre 0 e 1 para um texto: a mesma data gera sempre a mesma agenda. */
@@ -98,7 +101,12 @@ export class DadosDeDemonstracao implements FonteDeDados {
   private readonly medicosDaSala = structuredClone(MEDICOS);
   private readonly nomes = new Map(PACIENTES.map((p) => [p.telefone, p.nome]));
   private readonly pausas = new Map<string, number>();
-  private falas?: Map<string, Fala[]>;
+  private falas?: Map<string, Guardada[]>;
+  private readonly enviadas = new Map<string, { telefone: string; id: number }>();
+  private readonly ouvintes = new Set<(a: Aviso) => void>();
+  private respondendo?: string;
+  private aoVivo = false;
+  private ultimoId = 0;
   private readonly excluidos = new Set<string>();
   private readonly registros: Pedido[];
   private readonly acessos: Acesso[];
@@ -233,28 +241,32 @@ export class DadosDeDemonstracao implements FonteDeDados {
     const digitos = termo.replace(/\D/g, '');
     const itens = [...new Set([...this.nomes.keys(), ...falas.keys()])].map((telefone): Conversa => {
       const turnos = falas.get(telefone) ?? [];
+      const ultima = turnos.at(-1);
       const nome = this.nomes.get(telefone) ?? null;
       return {
         telefone, nome, triagem_status: nome ? 'aprovada' : null, ...this.pausa(telefone),
-        ultima_mensagem_em: turnos.length ? this.iso(turnos.at(-1)!.em) : null, mensagens: turnos.length, proxima_consulta: this.doPaciente(telefone).proxima?.inicio ?? null,
+        ultima_mensagem_em: ultima ? this.iso(ultima.em) : null, mensagens: turnos.length,
+        ultima_mensagem: ultima ? { autor: ultima.autor, tipo: ultima.tipo, texto: ultima.texto.slice(0, 80), em: this.iso(ultima.em) } : null,
+        aguardando_equipe: this.pausa(telefone).pausada && ultima?.autor === 'paciente', proxima_consulta: this.doPaciente(telefone).proxima?.inicio ?? null,
       };
     });
     return {
       itens: itens
-        .filter((c) => (!f.pausadas || c.pausada) && (!termo || semAcento(c.nome ?? '').includes(termo) || (!!digitos && c.telefone.includes(digitos))))
-        .sort((a, b) => (b.ultima_mensagem_em ?? '9').localeCompare(a.ultima_mensagem_em ?? '9'))
+        .filter((c) => (!f.pausadas || c.pausada) && (!f.aguardando || c.aguardando_equipe) && (!termo || semAcento(c.nome ?? '').includes(termo) || (!!digitos && c.telefone.includes(digitos))))
+        .sort((a, b) => (b.ultima_mensagem_em ?? '9').localeCompare(a.ultima_mensagem_em ?? '9') || (falas.get(b.telefone)?.at(-1)?.id ?? 0) - (falas.get(a.telefone)?.at(-1)?.id ?? 0))
         .slice(f.deslocamento ?? 0, (f.deslocamento ?? 0) + (f.limite ?? 50)),
     };
   }
-  async conversa(digitado: string): Promise<ConversaCompleta> {
+  async conversa(digitado: string, f: { limite?: number; antes_de?: number } = {}): Promise<ConversaCompleta> {
     const falas = this.historico();
     const telefone = this.telefoneDe(digitado);
     const nome = this.nomes.get(telefone);
-    const turnos = (falas.get(telefone) ?? []).map((t) => ({ paciente: t.paciente, clara: t.clara, em: this.iso(t.em) }));
-    if (!nome && !turnos.length && !this.pausas.has(telefone)) return recusar('conversa_nao_encontrada', 'Nada registrado para esse telefone.', 404);
+    const todas = falas.get(telefone) ?? [];
+    const mensagens = todas.filter((m) => !f.antes_de || m.id < f.antes_de).slice(-(f.limite ?? 100)).map((m) => this.mensagem(m));
+    if (!nome && !todas.length && !this.pausas.has(telefone)) return recusar('conversa_nao_encontrada', 'Nada registrado para esse telefone.', 404);
     const { consultas, proxima } = this.doPaciente(telefone);
     const i = PACIENTES.findIndex((p) => p.telefone === telefone);
-    const desde = turnos[0]?.em ?? this.iso(this.agora());
+    const desde = this.iso(todas[0]?.em ?? this.agora());
     return {
       telefone,
       paciente: nome ? {
@@ -262,10 +274,44 @@ export class DadosDeDemonstracao implements FonteDeDados {
         consentimento_lgpd_em: i >= 0 && proxima ? desde : null, cadastrado_em: desde,
       } : null,
       ...this.pausa(telefone),
-      turnos,
+      clara_respondendo: this.respondendo === telefone,
+      mensagens,
       consultas: consultas.map(({ google_event_id, inicio, fim, status, medico_id, confirmada_em, presenca }) => ({ google_event_id, inicio, fim, status, medico_id, medico_nome: nomeDoMedico(this.qualquer(medico_id)), confirmada_em, presenca })),
     };
   }
+  async enviarMensagem(digitado: string, texto: string, idCliente: string, por: string) {
+    const falas = this.historico();
+    const telefone = this.telefoneDe(digitado);
+    if (!this.nomes.has(telefone) && !falas.has(telefone)) return recusar('conversa_nao_encontrada', 'Nada registrado para esse telefone.', 404);
+    const antes = this.enviadas.get(idCliente);
+    if (antes) return antes.telefone === telefone ? this.mensagem(this.achar(telefone, antes.id)!) : recusar('id_cliente_em_uso', 'Essa mensagem já foi enviada em outra conversa.', 409);
+    const primeira = !(falas.get(telefone) ?? []).some((m) => m.origem === 'painel');
+    const m = this.escrever(telefone, { autor: 'equipe', origem: 'painel', usuario: por, tipo: 'texto', texto: texto.trim(), situacao: 'enviando', motivo: null });
+    this.enviadas.set(idCliente, { telefone, id: m.id });
+    await this.pausar(telefone);
+    this.entregar(telefone, m.id);
+    // De mentira: o paciente lê e responde, para mostrar a conversa andando.
+    if (primeira) this.depois(6_500, () => this.escrever(telefone, { ...DO_PACIENTE, texto: RESPOSTAS[m.id % RESPOSTAS.length]! }), telefone);
+    return this.mensagem(m);
+  }
+  async reenviarMensagem(digitado: string, id: number) {
+    this.historico();
+    const telefone = this.telefoneDe(digitado);
+    const m = this.achar(telefone, id) ?? recusar('mensagem_nao_encontrada', 'Mensagem não encontrada.', 404);
+    if (m.situacao !== 'falhou') recusar('mensagem_nao_falhou', 'Essa mensagem não falhou.', 409);
+    Object.assign(m, { situacao: 'enviando', motivo: null });
+    this.entregar(telefone, id);
+    return this.mensagem(m);
+  }
+  ouvir(fn: (a: Aviso) => void) {
+    this.ouvintes.add(fn);
+    this.conversaAoVivo();
+    return () => { this.ouvintes.delete(fn); };
+  }
+  avisar(a: Aviso) {
+    for (const f of [...this.ouvintes]) f(a);
+  }
+
   async pausar(telefone: string) {
     this.pausas.set(this.telefoneDe(telefone), this.agora() + CLINICA.pausa_automatica_minutos * 60_000);
   }
@@ -334,6 +380,35 @@ export class DadosDeDemonstracao implements FonteDeDados {
     const anterior = todas.find((c) => Date.parse(c.inicio) <= this.agora());
     return { proxima, consultas: todas.filter((c) => c === proxima || c === anterior || c.google_event_id.startsWith('demo-nova')) };
   }
+  private mensagem = (m: Guardada): Mensagem => ({ ...m, em: this.iso(m.em) });
+  private achar = (telefone: string, id: number) => this.falas?.get(telefone)?.find((m) => m.id === id);
+  private escrever(telefone: string, m: Omit<Guardada, 'id' | 'em'>) {
+    const nova: Guardada = { ...m, id: ++this.ultimoId, em: this.agora() };
+    const lista = this.historico().get(telefone);
+    if (lista) lista.push(nova);
+    else this.historico().set(telefone, [nova]);
+    return nova;
+  }
+  /** Só vale se a conversa ainda existir: a pessoa pode excluir o paciente no meio. */
+  private depois(ms: number, fn: () => void, telefone: string) {
+    setTimeout(() => { if (this.falas?.has(telefone)) { fn(); this.avisar({ tipo: 'conversa', telefone }); } }, ms).unref();
+  }
+  private entregar(telefone: string, id: number) {
+    for (const [ms, situacao] of [[900, 'enviada'], [1_900, 'entregue'], [3_600, 'lida']] as const) this.depois(ms, () => { const m = this.achar(telefone, id); if (m) m.situacao = situacao; }, telefone);
+  }
+  /** Alguém escreve e a Clara responde enquanto a pessoa olha a tela. Uma vez por visita. */
+  private conversaAoVivo() {
+    if (this.aoVivo) return;
+    this.aoVivo = true;
+    const { telefone } = DESCONHECIDOS[0]!;
+    this.historico();
+    const atende = () => !this.pausa(telefone).pausada;
+    this.depois(25_000, () => { this.escrever(telefone, { ...DO_PACIENTE, texto: AO_VIVO.paciente }); if (atende()) this.respondendo = telefone; }, telefone);
+    this.depois(30_000, () => {
+      if (atende() && this.respondendo) this.escrever(telefone, { autor: 'clara', origem: 'automatico', usuario: null, tipo: 'texto', texto: AO_VIVO.clara, situacao: 'entregue', motivo: null });
+      this.respondendo = undefined;
+    }, telefone);
+  }
   /** Escrito uma vez só: remarcar no painel não muda o que já foi dito. */
   private historico() {
     if (this.falas) return this.falas;
@@ -346,12 +421,17 @@ export class DadosDeDemonstracao implements FonteDeDados {
       const pedido = PEDIDOS.find((p) => p.i === i);
       if (pedido) return falas.set(telefone, falasDoPedido(nome, pedido.tipo, agora - pedido.dias * 24 * HORA));
       const f = c && medico ? [...falasDaMarcacao(nome, i, CLINICA.nome, medico, c), ...falasDoLembrete(nome, i, CLINICA.nome, medico, c)] : [];
-      if (comEquipe) f.push(...falasComPessoa(i, agora - comEquipe[1] * 60_000));
+      if (comEquipe) f.push(...falasComPessoa(comEquipe[2], agora - comEquipe[1] * 60_000));
       else if (i % 3 || !f.length) f.push(...falasDoAssunto(nome, i, agora - (i * 47 + 8) * 60_000));
       return falas.set(telefone, f.sort((a, b) => a.em - b.em));
     });
     for (const d of DESCONHECIDOS) falas.set(d.telefone, falasDoDesconhecido(d, CLINICA.nome, agora));
-    return (this.falas = falas);
+    const prontas = new Map<string, Guardada[]>();
+    for (const [telefone, f] of falas) prontas.set(telefone, f.flatMap(mensagensDaFala).map((m) => ({ ...m, id: ++this.ultimoId })));
+    // Uma das conversas pausadas já foi respondida pelo celular da clínica.
+    const [i, min] = COM_A_EQUIPE[0];
+    prontas.get(PACIENTES[i]!.telefone)?.push({ id: ++this.ultimoId, autor: 'equipe', origem: 'celular', usuario: null, tipo: 'texto', texto: DA_EQUIPE, situacao: 'lida', motivo: null, em: agora - (min - 6) * 60_000 });
+    return (this.falas = prontas);
   }
 
   // ---- Regras, iguais às da automação ----
@@ -474,6 +554,7 @@ export class DadosDeDemonstracao implements FonteDeDados {
   }
 }
 
+const DO_PACIENTE = { autor: 'paciente', origem: 'whatsapp', usuario: null, tipo: 'texto', situacao: null, motivo: null } as const;
 type ComPadrao = Medico & { intervalo_minutos: number };
 /** Como GET /clinica: o que está vazio vem do padrão da clínica. */
 const comPadrao = ({ id, nome, especialidade, duracao_minutos, intervalo_minutos, horarios }: Guardado): ComPadrao => ({

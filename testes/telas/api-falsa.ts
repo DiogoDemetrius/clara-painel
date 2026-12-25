@@ -18,15 +18,27 @@ const pedido = (id: number, tipo: string, final: string) => ({ id, tipo, telefon
 const PEDIDOS = [pedido(1, 'exclusao', '1111'), pedido(2, 'exclusao', '2222'), pedido(3, 'acesso', '3333')];
 const excluidos = new Set<string>();
 let falhou = false;
-let novas = 0;
+// Conversa de quem testa as mensagens ao vivo.
+const VIVA = '+5561900005555';
+const msg = (id: number, autor: string, texto: string, mais = {}) => ({ id, autor, origem: autor === 'clara' ? 'automatico' : 'whatsapp', usuario: null, tipo: 'texto', texto, situacao: autor === 'clara' ? 'lida' : null, motivo: null as string | null, em: new Date(Date.parse('2027-01-04T12:00:00Z') + id * 60_000).toISOString(), ...mais });
+const vivas: ReturnType<typeof msg>[] = Array.from({ length: 130 }, (_, i) => msg(i + 1, i % 2 ? 'clara' : 'paciente', `${i % 2 ? 'Resposta' : 'Mensagem'} ${i + 1}`));
+const abertas = new Set<import('node:http').ServerResponse>();
+const avisar = (evento: string, dados: unknown) => { for (const r of abertas) r.write(`event: ${evento}\ndata: ${JSON.stringify(dados)}\n\n`); };
+const envios = new Map<string, number>();
+let desligado = false;
 let leituras = 0;
 createServer((req, res) => {
   const responder = (status: number, corpo: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(corpo));
   if (req.url === '/pronta') return responder(200, {});
-  if (req.url === '/chegou-mensagem') { novas++; return responder(200, {}); }
+  if (req.url === '/chegou-mensagem') { vivas.push(msg(vivas.length + 1, 'paciente', `Mensagem ${vivas.length + 1}`)); avisar('conversa', { telefone: VIVA }); return responder(200, {}); }
   if (req.url === '/pedidos-de-medico') return responder(200, pedidosDeMedico);
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return responder(401, { message: 'Unauthorized' });
   if (!req.headers['x-gestao-usuario']) return responder(400, { message: 'falta usuario' });
+  if (req.url === '/gestao/v1/eventos') {
+    abertas.add(res);
+    res.on('close', () => abertas.delete(res));
+    return void res.writeHead(200, { 'content-type': 'text/event-stream' }).write(': ping\n\n');
+  }
   if (req.url === '/gestao/v1/clinica') return responder(200, CLINICA);
   const rota = new URL(req.url!, 'http://x');
   const data = rota.searchParams.get('data') ?? rota.searchParams.get('de') ?? '';
@@ -52,9 +64,36 @@ createServer((req, res) => {
   if (rota.pathname === '/gestao/v1/horarios')
     return responder(200, { data, horarios: ['09:00', '10:00', '11:00'].filter((h) => !(pego && h === '09:00')).map((h) => ({ inicio: `${data}T${h}:00.000-03:00`, rotulo: h })) });
   if (req.headers['x-gestao-usuario'] === 'vivo@testes.example' && rota.pathname.startsWith('/gestao/v1/conversas')) {
-    const turnos = Array.from({ length: 30 + novas }, (_, i) => ({ paciente: `Mensagem ${i + 1}`, clara: `Resposta ${i + 1}`, em: new Date(Date.parse('2027-01-04T12:00:00Z') + i * 60_000).toISOString() }));
-    if (rota.pathname !== '/gestao/v1/conversas') return responder(200, { telefone: '+5561900005555', paciente: null, pausada: false, pausada_ate: null, turnos, consultas: [] });
-    return responder(200, { itens: [{ telefone: '+5561900005555', nome: null, triagem_status: null, pausada: false, pausada_ate: null, ultima_mensagem_em: turnos.at(-1)!.em, mensagens: turnos.length, proxima_consulta: null }] });
+    const pausada = vivas.some((m) => m.autor === 'equipe');
+    const pausa = { pausada, pausada_ate: pausada ? new Date(Date.now() + 1_800_000).toISOString() : null };
+    const reenvio = /\/mensagens\/(\d+)\/reenviar$/.exec(rota.pathname);
+    if (reenvio) {
+      const m = vivas.find((x) => x.id === Number(reenvio[1]))!;
+      Object.assign(m, { situacao: 'entregue', motivo: null });
+      avisar('conversa', { telefone: VIVA });
+      return responder(202, m);
+    }
+    if (req.method === 'POST') {
+      let corpo = '';
+      return void req.on('data', (x) => (corpo += x)).on('end', () => {
+        const { texto, id_cliente } = JSON.parse(corpo);
+        // "desligado" cai uma vez, como quando o WhatsApp da clínica perde a ligação.
+        if (texto === 'desligado' && !desligado) { desligado = true; return responder(503, { codigo: 'whatsapp_desconectado', mensagem: 'O WhatsApp da clínica está desligado.' }); }
+        let id = envios.get(id_cliente);
+        if (!id) {
+          id = vivas.length + 1;
+          envios.set(id_cliente, id);
+          vivas.push(msg(id, 'equipe', texto, { origem: 'painel', usuario: 'vivo@testes.example', situacao: texto === 'recusada' ? 'falhou' : 'enviando', motivo: texto === 'recusada' ? 'O WhatsApp não aceitou.' : null }));
+        }
+        responder(202, vivas.find((m) => m.id === id));
+        avisar('conversa', { telefone: VIVA });
+      });
+    }
+    if (rota.pathname !== '/gestao/v1/conversas') {
+      const antes = Number(rota.searchParams.get('antes_de') ?? Infinity);
+      return responder(200, { telefone: VIVA, paciente: null, ...pausa, clara_respondendo: false, mensagens: vivas.filter((m) => m.id < antes).slice(-Number(rota.searchParams.get('limite') ?? 100)), consultas: [] });
+    }
+    return responder(200, { itens: [{ telefone: VIVA, nome: null, triagem_status: null, ...pausa, aguardando_equipe: false, ultima_mensagem: vivas.at(-1), ultima_mensagem_em: vivas.at(-1)!.em, mensagens: vivas.length, proxima_consulta: null }] });
   }
   if (rota.pathname === '/gestao/v1/conversas') return responder(200, { itens: [] });
   if (req.headers['x-gestao-usuario'] === 'lgpd@testes.example') {
@@ -62,7 +101,7 @@ createServer((req, res) => {
     if (recurso === 'privacidade' && req.method === 'GET') return responder(200, { itens: PEDIDOS.filter((p) => !p.atendido_em || rota.searchParams.get('abertos') === 'false') });
     if (recurso === 'conversas' && id) {
       if (excluidos.has(id)) return responder(404, { codigo: 'conversa_nao_encontrada', mensagem: 'Nada registrado para esse telefone.' });
-      return responder(200, { telefone: `+${id}`, paciente: null, pausada: false, pausada_ate: null, turnos: [{ paciente: 'Oi', clara: 'Oi!', em: '2027-01-04T09:00:00.000-03:00' }], consultas: [] });
+      return responder(200, { telefone: `+${id}`, paciente: null, pausada: false, pausada_ate: null, clara_respondendo: false, mensagens: [msg(1, 'paciente', 'Oi')], consultas: [] });
     }
     if (recurso === 'pacientes' && req.method === 'DELETE') {
       // A primeira tentativa cai no meio, como quando o Google Agenda não responde.

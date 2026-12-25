@@ -44,6 +44,7 @@ export default async function Raiz({ children }: { children: ReactNode }) {
               toast: 'flex w-[var(--width)] items-center gap-2.5 rounded-g border border-linha bg-superficie px-4 py-3 font-sans text-corpo text-tinta shadow-alta',
               title: 'font-medium',
               description: 'text-legenda text-suave',
+              cancelButton: 'ml-auto shrink-0 rounded-p px-2 py-1 font-medium text-suave hover:bg-rebaixo [&+[data-action]]:ml-0',
               actionButton: 'ml-auto shrink-0 rounded-p px-2 py-1 font-medium text-acao hover:bg-rebaixo',
               success: '[&_[data-icon]]:text-acao',
               error: '[&_[data-icon]]:text-perigo',

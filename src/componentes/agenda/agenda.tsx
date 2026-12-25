@@ -7,7 +7,7 @@ import { useOptimistic, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { remarcarConsulta } from '@/app/(painel)/agenda/acoes';
 import {
-  type Agenda as DadosDaAgenda, agruparBloqueios, comDesativados, type Consulta, dataDe, diaPorExtenso, horaDe, naClinica, nomeDoPaciente, somarDias, TEXTO_DO_ESTADO, tituloDoPeriodo, type Visao,
+  type Agenda as DadosDaAgenda, agruparBloqueios, comDesativados, type Consulta, dataDe, diaPorExtenso, horaDe, naClinica, nomeDoPaciente, semanaDe, somarDias, TEXTO_DO_ESTADO, tituloDoPeriodo, type Visao,
 } from '@/dominio/agenda';
 import { type Clinica, nomeDoMedico } from '@/dominio/clinica';
 import { cn } from '../cn';
@@ -15,6 +15,8 @@ import { EstadoVazio } from '../ui/basicos';
 import { Botao } from '../ui/botao';
 import { Calendario } from '../ui/calendario';
 import { Dialogo } from '../ui/dialogo';
+import { useAvisos } from '../ao-vivo';
+import { useAvisarPaciente } from '../conversas/avisar';
 import { useAgora, useReler } from '../tempo';
 import { useAcao } from '../usar-acao';
 import { DetalheDoBloqueio, NovoBloqueio } from './bloqueio';
@@ -55,6 +57,10 @@ export function Agenda({ clinica, periodo, agenda, falha, agora: doServidor, rel
   const passo = atual.visao === 'dia' ? 1 : 7;
 
   useReler(janela !== null);
+  const semanaNaTela = semanaDe(atual.data);
+  const [inicioNaTela, fimNaTela] = atual.visao === 'semana' ? [semanaNaTela[0]!, semanaNaTela[6]!] : [atual.data, atual.data];
+  useAvisos((a) => a.tipo === 'agenda' && a.de <= fimNaTela && a.ate >= inicioNaTela, janela !== null);
+  const avisarPaciente = useAvisarPaciente();
 
   const semana = atual.visao === 'semana';
   const medicos = comDesativados(clinica.medicos, agenda?.consultas ?? []);
@@ -150,7 +156,7 @@ export function Agenda({ clinica, periodo, agenda, falha, agora: doServidor, rel
         aberto={janela?.tipo === 'soltar'}
         aoMudar={(a) => !a && fechar()}
         titulo="Remarcar consulta?"
-        descricao={janela?.tipo === 'soltar' && `${nomeDoPaciente(janela.consulta.paciente)} sai de ${diaPorExtenso(dataDe(janela.consulta.inicio))}, ${horaDe(janela.consulta.inicio)}, e vai para ${diaPorExtenso(dataDe(janela.inicio))}, ${horaDe(janela.inicio)}. A confirmação recomeça e o paciente precisa ser avisado por você.`}
+        descricao={janela?.tipo === 'soltar' && `${nomeDoPaciente(janela.consulta.paciente)} sai de ${diaPorExtenso(dataDe(janela.consulta.inicio))}, ${horaDe(janela.consulta.inicio)}, e vai para ${diaPorExtenso(dataDe(janela.inicio))}, ${horaDe(janela.inicio)}. A confirmação recomeça. Depois, o texto para avisar o paciente fica pronto.`}
       >
         {janela?.tipo === 'soltar' && (
           <div className="flex justify-end gap-2 max-md:grid max-md:grid-cols-2">
@@ -160,7 +166,7 @@ export function Agenda({ clinica, periodo, agenda, falha, agora: doServidor, rel
               ocupado={ocupado}
               onClick={() => executar(
                 () => remarcarConsulta(janela.consulta.google_event_id, janela.inicio),
-                () => { avisarRemarcada(nomeDoPaciente(janela.consulta.paciente), janela.inicio, verDia); fechar(); },
+                () => { avisarRemarcada(janela.consulta, clinica.nome, janela.inicio, verDia, avisarPaciente); fechar(); },
                 (f) => { fechar(); toast.error(f.codigo === 'horario_ocupado' ? 'Alguém acabou de pegar esse horário.' : f.erro); rota.refresh(); },
               )}
             >

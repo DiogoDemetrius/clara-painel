@@ -1,13 +1,13 @@
 import type { Agenda, HorariosLivres, Presenca } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
-import type { Conversa, ConversaCompleta, Exclusao, Pedido } from '@/dominio/conversas';
+import type { Conversa, ConversaCompleta, Exclusao, Mensagem, Pedido } from '@/dominio/conversas';
 import type { CadastroDeMedicos, DadosDoMedico, MedicoCadastrado } from '@/dominio/medicos';
 import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 
 export type NovaConsulta = { telefone: string; nome: string; medico_id: string; inicio: string };
 export type NovoBloqueio = { titulo: string; medico_id: string | null; dia_inteiro: boolean; inicio: string; fim: string };
 export type BloqueioCriado = { id: string; medicos_afetados: string[]; consultas_no_periodo: number };
-export type FiltroDeConversas = { busca?: string; pausadas?: boolean; limite?: number; deslocamento?: number };
+export type FiltroDeConversas = { busca?: string; pausadas?: boolean; aguardando?: boolean; limite?: number; deslocamento?: number };
 
 /** O que as telas podem pedir. Há duas versões: a API de gestão e a demonstração. */
 export interface FonteDeDados {
@@ -28,7 +28,11 @@ export interface FonteDeDados {
   bloquear(b: NovoBloqueio): Promise<BloqueioCriado>;
   desbloquear(id: string, medicoId: string | null): Promise<unknown>;
   conversas(f: FiltroDeConversas): Promise<{ itens: Conversa[] }>;
-  conversa(telefone: string): Promise<ConversaCompleta>;
+  /** As mais recentes, ou as anteriores a uma mensagem. */
+  conversa(telefone: string, f?: { limite?: number; antes_de?: number }): Promise<ConversaCompleta>;
+  /** Pausa a Clara. Repetir com o mesmo `idCliente` não envia de novo. `por` só é usado na demonstração. */
+  enviarMensagem(telefone: string, texto: string, idCliente: string, por: string): Promise<Mensagem>;
+  reenviarMensagem(telefone: string, id: number): Promise<Mensagem>;
   pausar(telefone: string): Promise<unknown>;
   liberar(telefone: string): Promise<unknown>;
   /** Só os abertos, ou todos. */

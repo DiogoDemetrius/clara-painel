@@ -5,7 +5,7 @@ import { Estrutura } from '@/componentes/conversas/estrutura';
 import { Lista } from '@/componentes/conversas/lista';
 import { ambiente } from '@/servidor/ambiente';
 import { agora, clinica, dados } from '@/servidor/contexto';
-import { comReferencia, versaoDasConversas } from '@/servidor/conversas';
+import { comReferencia } from '@/servidor/conversas';
 import { ErroDaApi } from '@/servidor/dados/erros';
 import { exigirSessao } from '@/servidor/sessao';
 
@@ -17,7 +17,7 @@ async function ListaInicial() {
   const [c, inicial] = await Promise.all([
     clinica(u),
     dados(u).conversas({ limite: 50 }).then(
-      (r) => ({ itens: comReferencia(r.itens), versao: versaoDasConversas(r.itens) }),
+      (r) => ({ itens: comReferencia(r.itens) }),
       (e) => { if (e instanceof ErroDaApi) return { falha: e.message }; throw e; },
     ),
   ]);

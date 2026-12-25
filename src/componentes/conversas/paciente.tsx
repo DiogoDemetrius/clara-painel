@@ -3,7 +3,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { dataDe, estadoDaConsulta, jaComecou, quandoCurto } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
-import type { ConsultaDaConversa, ConversaCompleta } from '@/dominio/conversas';
+import type { ConsultaDaConversa } from '@/dominio/conversas';
+import type { ConversaNaTela } from '@/servidor/conversas';
 import { CorrigirNome } from '../pedidos/corrigir';
 import { ExcluirDados } from '../pedidos/excluir';
 import { coresDe, EstadoDaConsulta, Ponto } from '../agenda/estado';
@@ -11,7 +12,7 @@ import { coresDe, EstadoDaConsulta, Ponto } from '../agenda/estado';
 const TRIAGEM = { aprovada: 'A clínica atende o caso', reprovada: 'Fora do que a clínica atende', pendente: 'Ainda não feita' };
 const Bloco = ({ titulo, children }: { titulo: string; children: ReactNode }) => <div><dt className="text-legenda text-suave">{titulo}</dt><dd className="mt-0.5 text-pretty">{children}</dd></div>;
 
-export function DadosDaPessoa({ conversa, clinica, agora, hoje }: { conversa: ConversaCompleta; clinica: Clinica; agora: number; hoje: string }) {
+export function DadosDaPessoa({ conversa, clinica, agora, hoje }: { conversa: ConversaNaTela; clinica: Clinica; agora: number; hoje: string }) {
   const p = conversa.paciente;
   const futuras = conversa.consultas.filter((c) => !jaComecou(c, agora)).toSorted((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
   const passadas = conversa.consultas.filter((c) => jaComecou(c, agora));

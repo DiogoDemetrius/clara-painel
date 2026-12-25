@@ -2,25 +2,30 @@
 
 import { ArrowLeft, CirclePause, MessageCircleDashed, UserRound } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { horaDe, naClinica } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
-import { type ConversaCompleta, pausadaAgora } from '@/dominio/conversas';
+import { pausadaAgora } from '@/dominio/conversas';
 import { mostrarTelefone } from '@/dominio/telefone';
+import type { ConversaNaTela } from '@/servidor/conversas';
 import { CopiarTelefone } from '../telefone';
 import { useAgora } from '../tempo';
 import { EstadoVazio } from '../ui/basicos';
 import { Botao } from '../ui/botao';
 import { Painel } from '../ui/painel';
 import { BotaoDeAtendimento } from './atendimento';
-import { Mensagens } from './mensagens';
+import { Compositor } from './compositor';
+import { useCaixa } from './envios';
+import { Mensagens, type Rolagem } from './mensagens';
 import { DadosDaPessoa } from './paciente';
 
-type Props = { conversa: ConversaCompleta; clinica: Clinica; agora: number; relogioParado: boolean };
+type Props = { conversa: ConversaNaTela; clinica: Clinica; agora: number; relogioParado: boolean };
 
 export function Conversa({ conversa: c, clinica, agora: doServidor, relogioParado }: Props) {
   const agora = useAgora(doServidor, relogioParado);
   const hoje = naClinica(agora, clinica.fuso).data;
+  const rolagem = useRef<Rolagem>(null);
+  const enviando = useCaixa(c.telefone).pendentes.length > 0;
   const [vendoDados, setVendoDados] = useState(false);
   const nome = c.paciente?.nome?.trim() || mostrarTelefone(c.telefone);
   const pausada = pausadaAgora(c, agora);
@@ -41,14 +46,14 @@ export function Conversa({ conversa: c, clinica, agora: doServidor, relogioParad
           {pausada && (
             <div className="flex gap-2.5 bg-alerta-suave px-4 py-2.5 text-alerta md:px-6">
               <CirclePause className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <p><span className="font-semibold">Clara pausada{c.pausada_ate && ` até ${horaDe(c.pausada_ate)}`}.</span> Responda pelo celular da clínica. Aqui aparece só o que o paciente escreve.</p>
+              <p><span className="font-semibold">Clara pausada{c.pausada_ate && ` até ${horaDe(c.pausada_ate)}`}.</span> Ela volta sozinha se a equipe parar de responder.</p>
             </div>
           )}
         </div>
-        {c.turnos.length ? <Mensagens key={c.telefone} turnos={c.turnos} hoje={hoje} /> : (
-          <div className="flex-1"><EstadoVazio icone={MessageCircleDashed} titulo="Nenhuma mensagem ainda">Quando {nome} escrever para a clínica, a conversa aparece aqui.</EstadoVazio></div>
+        {c.mensagens.length || enviando ? <Mensagens key={c.telefone} telefone={c.telefone} mensagens={c.mensagens} respondendo={c.clara_respondendo && !pausada} hoje={hoje} rolagem={rolagem} /> : (
+          <div className="flex-1"><EstadoVazio icone={MessageCircleDashed} titulo="Nenhuma mensagem ainda">Escreva abaixo para começar, ou espere {nome} chamar a clínica.</EstadoVazio></div>
         )}
-        {!pausada && <p className="border-t border-linha px-4 py-3 text-center text-legenda text-balance text-suave md:px-6">A Clara está atendendo. O que a equipe responde pelo celular da clínica não aparece aqui.</p>}
+        <Compositor key={c.telefone} telefone={c.telefone} nome={nome} pausada={pausada} aoEnviar={() => rolagem.current?.irAoFim()} />
       </section>
       <aside aria-label="Dados do paciente" className="relative w-72 shrink-0 overflow-y-auto border-l border-linha px-5 py-5 max-[89.99rem]:hidden">{dados}</aside>
       <Painel aberto={vendoDados} aoFechar={() => setVendoDados(false)} titulo={nome} subtitulo={<CopiarTelefone telefone={c.telefone} />}>{dados}</Painel>

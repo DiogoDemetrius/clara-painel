@@ -6,6 +6,7 @@ import type { Clinica } from '@/dominio/clinica';
 import type { Usuario } from '@/dominio/equipe';
 import { ambiente } from './ambiente';
 import { abrirBanco } from './banco';
+import { type Aviso, Central } from './avisos';
 import { DadosDaApi } from './dados/api';
 import { agoraDaDemonstracao, DadosDeDemonstracao } from './dados/demo';
 import { anotando } from './dados/demo-registros';
@@ -14,7 +15,7 @@ import { criarReferencias, type Referencias } from './referencia';
 import { Salas } from './salas';
 import { Usuarios } from './usuarios';
 
-type Guardado = { usuarios?: Usuarios; salas?: Salas; referencias?: Referencias; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
+type Guardado = { usuarios?: Usuarios; salas?: Salas; referencias?: Referencias; central?: Central; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
 // Um só por processo, mesmo com o Next carregando este módulo mais de uma vez.
 const global = globalThis as typeof globalThis & { __painel?: Guardado };
 const g = (global.__painel ??= {});
@@ -39,6 +40,13 @@ export function dados(usuario: Quem): FonteDeDados {
   const a = ambiente();
   if (a.MODO_DEMONSTRACAO) return anotando(salas().dados(usuario.sala, versaoDaDemo()), usuario.email);
   return new DadosDaApi({ url: a.GESTAO_URL, token: a.GESTAO_TOKEN, usuario: usuario.email });
+}
+
+/** Avisa quando algo muda na automação. Devolve a função que para de ouvir. */
+export function ouvir(usuario: Quem, fn: (a: Aviso) => void) {
+  const a = ambiente();
+  if (a.MODO_DEMONSTRACAO) return salas().dados(usuario.sala, versaoDaDemo()).ouvir(fn);
+  return (g.central ??= new Central((fim) => new DadosDaApi({ url: a.GESTAO_URL, token: a.GESTAO_TOKEN, usuario: 'painel' }).eventos(fim))).ouvir(fn);
 }
 
 /** A chave só existe na memória: ao reiniciar o painel, uma conversa aberta volta para a lista. */

@@ -56,6 +56,8 @@ const ROTAS: { [M in keyof FonteDeDados]: (...a: Parameters<FonteDeDados[M]>) =>
   desbloquear: () => ['DELETE', '/bloqueios/x'],
   conversas: (f) => ['GET', `/conversas${f.busca ? '?busca=x' : f.pausadas ? '?pausadas=true' : ''}`],
   conversa: (t) => ['GET', `/conversas/${so(t)}`],
+  enviarMensagem: (t) => ['POST', `/conversas/${so(t)}/mensagens`],
+  reenviarMensagem: (t, id) => ['POST', `/conversas/${so(t)}/mensagens/${id}/reenviar`],
   pausar: (t) => ['POST', `/conversas/${so(t)}/pausar`],
   liberar: (t) => ['POST', `/conversas/${so(t)}/liberar`],
   pedidos: () => ['GET', '/privacidade'],
@@ -82,6 +84,7 @@ export const anotando = (demo: DadosDeDemonstracao, usuario: string): FonteDeDad
         try {
           const r: unknown = await metodo.apply(alvo, a);
           anotar(200);
+          if (verbo !== 'GET') alvo.avisar({ tipo: 'tudo' });
           return r;
         } catch (e) {
           anotar((e as { status?: number }).status ?? 500);

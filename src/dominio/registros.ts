@@ -13,10 +13,10 @@ const final = (telefone: string) => { const d = telefone.replace(/\D/g, ''); ret
 
 const LIDOS: Record<string, string> = { audio: 'um áudio', imagem: 'uma foto', pdf: 'um PDF' };
 const ALERTAS: [RegExp, (m: RegExpExecArray) => { titulo: string; dica: string }][] = [
-  [/^a IA não conseguiu responder$/, () => ({ titulo: 'A Clara não conseguiu responder', dica: 'O paciente pode estar esperando. Confira a conversa no celular da clínica.' })],
-  [/^mensagem não enviada$/, () => ({ titulo: 'Uma mensagem não foi enviada', dica: 'Veja se o WhatsApp da clínica está conectado e responda por lá.' })],
+  [/^a IA não conseguiu responder$/, () => ({ titulo: 'A Clara não conseguiu responder', dica: 'O paciente pode estar esperando. Abra a conversa e responda por aqui.' })],
+  [/^mensagem não enviada$/, () => ({ titulo: 'Uma mensagem não foi enviada', dica: 'Veja se o WhatsApp da clínica está conectado e tente de novo na conversa.' })],
   [/^ferramenta .+ falhou$/, () => ({ titulo: 'A Clara não completou uma tarefa', dica: 'Confira na conversa se faltou marcar, remarcar ou cancelar algo.' })],
-  [/^lembretes não enviados$/, () => ({ titulo: 'Os lembretes não saíram', dica: 'Se continuar, avise os pacientes de amanhã pelo celular da clínica.' })],
+  [/^lembretes não enviados$/, () => ({ titulo: 'Os lembretes não saíram', dica: 'Se continuar, avise os pacientes de amanhã pelas conversas.' })],
   [/^limpeza de dados antigos falhou$/, () => ({ titulo: 'A limpeza de dados antigos falhou', dica: 'Ela tenta de novo sozinha. Se repetir, avise o suporte.' })],
   [/^não foi possível ler (\w+)$/, (m) => ({ titulo: `Não deu para ler ${LIDOS[m[1]!] ?? 'um anexo'}`, dica: 'Peça ao paciente para mandar de novo ou escrever.' })],
 ];
@@ -39,7 +39,7 @@ const NA_CONSULTA: Record<string, string> = { remarcar: 'Remarcou uma consulta',
 export function descreverAcesso({ metodo, rota }: Pick<Acesso, 'metodo' | 'rota'>): Descricao {
   const [caminho = '', query = ''] = rota.split('?');
   const q = new URLSearchParams(query);
-  const [recurso = '', id = '', acao = ''] = caminho.replace(/^\/gestao\/v1\/?/, '').split('/').map(decodificar);
+  const [recurso = '', id = '', acao = '', , passo = ''] = caminho.replace(/^\/gestao\/v1\/?/, '').split('/').map(decodificar);
   const muda = metodo !== 'GET';
   const r = (texto: string, alvo = ''): Descricao => ({ acao: texto, alvo, muda });
   switch (`${metodo} ${recurso}`) {
@@ -53,7 +53,8 @@ export function descreverAcesso({ metodo, rota }: Pick<Acesso, 'metodo' | 'rota'
     case 'POST bloqueios': return r('Bloqueou um horário');
     case 'DELETE bloqueios': return r('Removeu um bloqueio');
     case 'GET conversas': return id ? r('Abriu uma conversa', final(id)) : q.get('busca') ? r('Buscou conversas', 'termo oculto') : r('Viu a lista de conversas', q.get('pausadas') === 'true' ? 'pausadas' : '');
-    case 'POST conversas': return r(acao === 'pausar' ? 'Pausou a Clara' : acao === 'liberar' ? 'Liberou a Clara' : 'Mudou uma conversa', final(id));
+    case 'GET eventos': return r('Ligou a atualização ao vivo');
+    case 'POST conversas': return r(acao === 'mensagens' ? (passo === 'reenviar' ? 'Reenviou uma mensagem' : 'Escreveu para um paciente') : acao === 'pausar' ? 'Pausou a Clara' : acao === 'liberar' ? 'Liberou a Clara' : 'Mudou uma conversa', final(id));
     case 'GET privacidade': return r('Viu os pedidos LGPD');
     case 'POST privacidade': return r('Atendeu um pedido LGPD', /^\d{1,9}$/.test(id) ? `nº ${id}` : '');
     case 'PATCH pacientes': return r('Corrigiu o nome de um paciente', final(id));

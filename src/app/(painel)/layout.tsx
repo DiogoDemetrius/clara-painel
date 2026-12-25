@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
+import { AoVivo } from '@/componentes/ao-vivo';
 import { Conta } from '@/componentes/conta';
 import { Marca } from '@/componentes/marca';
 import { NavegacaoDeBaixo, NavegacaoLateral } from '@/componentes/navegacao';
@@ -16,6 +17,7 @@ export default async function EstruturaDoPainel({ children }: { children: ReactN
   const admin = u.perfil === 'admin';
   return (
     <div className="grid min-h-dvh md:grid-cols-[4.25rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
+      <AoVivo />
       <a href="#conteudo" className="fixed top-2 left-2 z-50 -translate-y-20 rounded-p bg-acao px-4 py-2 text-acao-sobre focus:translate-y-0">Ir para o conteúdo</a>
       <aside className="sticky top-0 flex h-dvh flex-col gap-6 border-r border-linha px-3 py-4 max-md:hidden">
         <Marca nome={m.nome} temLogo={m.temLogo} className="px-1.5 pt-1 max-xl:justify-center" soSimbolo="max-xl:hidden" />

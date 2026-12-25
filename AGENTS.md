@@ -10,10 +10,11 @@ Painel da recepção para clínicas que usam a Clara. Next.js no servidor, API d
 - Nada de paciente no banco do painel, e nenhum nome, telefone ou mensagem em log. O log usa a rota modelo (`/conversas/:telefone`).
 - Toda página e toda ação começa com `exigirSessao()` ou `exigirAdmin()`, direto ou por `comSessao()`. Há um teste para isso.
 - Rota da API com telefone ou busca é mascarada no servidor, antes de ir ao navegador. Telefone nunca entra no endereço das páginas: use `referencias()`.
+- O navegador recebe por `/api/avisos` só o tipo do que mudou (e as datas, na agenda), nunca o telefone, e relê a página. Rascunhos e envios ficam só na memória da aba.
 - Nada de clínica fixa no código: vem de `GET /clinica` e do `.env`. Médicos são editados em `/medicos`; os desativados somem de `GET /clinica`, então o nome numa consulta vem de `medico_nome`.
 - Componentes usam só os tokens de `globals.css`. Cor nova entra em `src/dominio/cores.ts`, com teste de contraste.
 - Falta algo na API? Peça a mudança na automação. O contrato é `docs/api-gestao.md` do backend-atendimento-ia, só leitura.
-- Capturas e testes de tela usam só a demonstração ou a API falsa. Nunca grave na API real para testar.
+- Capturas e testes de tela usam só a demonstração ou a API falsa. Nunca grave na API real para testar: enviar uma mensagem chega ao WhatsApp de um paciente.
 
 ## Convenções
 Código e textos em português, curtos e acolhedores. Dependências com versão exata.

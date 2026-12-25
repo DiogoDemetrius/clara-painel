@@ -7,6 +7,7 @@ import { EstadoVazio } from '@/componentes/ui/basicos';
 import { Botao } from '@/componentes/ui/botao';
 import { ambiente } from '@/servidor/ambiente';
 import { agora, clinica, dados, referencias } from '@/servidor/contexto';
+import { conversaNaTela } from '@/servidor/conversas';
 import { ErroDaApi } from '@/servidor/dados/erros';
 import { exigirSessao } from '@/servidor/sessao';
 
@@ -17,7 +18,7 @@ export default async function PaginaDaConversa({ params }: { params: Promise<{ r
   const [c, lida] = await Promise.all([
     clinica(u),
     dados(u).conversa(telefone.replace(/\D/g, '')).then(
-      (conversa) => ({ conversa, falha: undefined }),
+      async (c) => ({ conversa: await conversaNaTela(c), falha: undefined }),
       (e) => { if (e instanceof ErroDaApi) return { conversa: undefined, falha: e }; throw e; },
     ),
   ]);
@@ -30,7 +31,7 @@ export default async function PaginaDaConversa({ params }: { params: Promise<{ r
         titulo={nada ? 'Nenhuma conversa por aqui' : 'Não deu para abrir a conversa'}
         acao={<div className="flex gap-2"><Botao asChild tipo="discreto"><Link href="/conversas">Ver todas</Link></Botao>{!nada && <TentarDeNovo />}</div>}
       >
-        {nada ? 'Este paciente ainda não escreveu para a clínica.' : lida.falha.message}
+        {nada ? 'Este telefone ainda não tem conversa nem cadastro na clínica.' : lida.falha.message}
       </EstadoVazio>
     </div>
   );

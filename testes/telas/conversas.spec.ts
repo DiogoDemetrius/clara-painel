@@ -86,29 +86,95 @@ test('clínica sem conversas e sem login', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Nenhuma conversa ainda' })).toBeVisible();
 });
 
-test('com a conversa pausada, a mensagem sem resposta diz que a equipe atende', async ({ page }) => {
+test('responde ao paciente: pausa a Clara, mostra a situação e recebe a resposta', async ({ page }) => {
+  await abrirDemo(page, '/conversas');
+  await buscar(page, 'Marcos Vilela');
+  await item(page, 'Marcos Vilela').click();
+  const campo = page.getByLabel('Mensagem para Marcos Vilela');
+  const mensagens = page.getByRole('region', { name: 'Mensagens' });
+  await expect(page.getByText('Se você responder, ela para nesta conversa.')).toBeVisible();
+  await campo.press('Enter');
+  await campo.fill('Oi, Marcos!');
+  await campo.press('Shift+Enter');
+  await campo.pressSequentially('Aqui é da recepção');
+  await campo.press('Enter');
+  await expect(campo).toHaveValue('');
+  await expect(campo).toBeFocused();
+  await expect(mensagens.getByText('Aqui é da recepção')).toHaveCount(1);
+  await expect(mensagens.getByText('Aqui é da recepção')).toBeInViewport();
+  await expect(page.getByText(/Clara pausada até/)).toBeVisible();
+  await expect(mensagens.getByRole('listitem').filter({ hasText: 'Aqui é da recepção' }).getByRole('img', { name: 'Lida' })).toBeVisible({ timeout: 9_000 });
+  await expect(mensagens.getByRole('listitem').last()).toContainText('Paciente', { timeout: 12_000 });
+  await page.getByRole('button', { name: 'Limpar busca' }).click();
+  await page.getByRole('button', { name: 'Aguardando', exact: true }).click();
+  await expect(item(page, 'Marcos Vilela')).toContainText('Esperando a equipe');
+});
+
+test('o rascunho não se perde ao trocar de conversa', async ({ page }) => {
   await abrirDemo(page, '/conversas');
   await buscar(page, 'Denise Carvalho');
   await item(page, 'Denise Carvalho').click();
-  const ultima = page.getByRole('region', { name: 'Mensagens' }).getByRole('listitem').last();
-  await expect(ultima).toContainText('O CPF certo está no meu cadastro');
-  await expect(ultima).toContainText('Equipe atendendo pelo celular');
-  await expect(ultima).not.toContainText('Clara:');
+  await page.getByLabel('Mensagem para Denise Carvalho').fill('Já corrijo o recibo');
+  await buscar(page, 'Marcos Vilela');
+  await item(page, 'Marcos Vilela').click();
+  await expect(page.getByLabel('Mensagem para Marcos Vilela')).toHaveValue('');
+  await buscar(page, 'Denise Carvalho');
+  await item(page, 'Denise Carvalho').click();
+  await expect(page.getByLabel('Mensagem para Denise Carvalho')).toHaveValue('Já corrijo o recibo');
 });
 
-test('mensagem nova aparece sozinha, e sem sessão vai para o login', async ({ page }) => {
+test('depois de cancelar, o aviso ao paciente já vem escrito', async ({ page }) => {
+  await abrirDemo(page, '/agenda');
+  const c = page.locator('main').getByRole('button', { name: /Confirmada/ }).last();
+  const nome = (await c.getAttribute('aria-label'))!.split(', ')[1]!;
+  await c.click();
+  await page.getByRole('button', { name: 'Cancelar consulta' }).click();
+  await page.getByRole('dialog', { name: 'Cancelar esta consulta?' }).getByRole('button', { name: 'Cancelar consulta' }).click();
+  await page.getByRole('button', { name: 'Avisar', exact: true }).click();
+  await expect(page.getByLabel(`Mensagem para ${nome}`)).toHaveValue(new RegExp(`${nome.split(' ')[0]}.*foi cancelada`));
+});
+
+test('ao vivo: mensagem nova, antigas, falhas de envio e fim da sessão', async ({ page }) => {
   const senha = criarAdmin('Vivi', 'vivo@testes.example');
   await entrar(page, 'vivo@testes.example', senha);
   await criarSenha(page, senha, 'uma senha bem comprida');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Vivi');
+  const ligou = page.waitForResponse((r) => r.url().endsWith('/api/avisos'));
   await page.goto(`${REAL}/conversas`);
+  expect((await ligou).headers()['content-type']).toContain('text/event-stream');
   await item(page, '(61) 90000-5555').click();
-  await expect(page.getByText(/Resposta 30$/)).toBeInViewport();
+  const mensagens = page.getByRole('region', { name: 'Mensagens' });
+  await expect(mensagens.getByText(/Resposta 130$/)).toBeInViewport();
   await page.request.get('http://127.0.0.1:3111/chegou-mensagem');
-  await expect(page.getByText(/Resposta 31$/)).toBeInViewport({ timeout: 9_000 });
-  const r = await page.request.get(`${REAL}/api/novidades`);
-  expect(Object.keys(await r.json())).toEqual(['versao']);
+  await expect(mensagens.getByText(/Mensagem 131$/)).toBeInViewport({ timeout: 3_000 });
+
+  // As antigas entram em cima sem tirar do lugar o que se lia.
+  await mensagens.evaluate((e) => { e.scrollTop = 0; });
+  await expect(mensagens.getByText(/Resposta 32$/)).toBeInViewport();
+  await page.getByRole('button', { name: 'Ver mensagens anteriores' }).click();
+  await expect(mensagens.getByText(/Mensagem 1$/)).toBeAttached();
+  await expect(mensagens.getByText(/Resposta 32$/)).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Ver mensagens anteriores' })).toHaveCount(0);
+  await page.request.get('http://127.0.0.1:3111/chegou-mensagem');
+  await page.getByRole('button', { name: 'Mensagem nova' }).click();
+  await expect(mensagens.getByText(/Mensagem 132$/)).toBeInViewport();
+  await expect(mensagens.getByText(/Mensagem 1$/)).toBeAttached();
+
+  // Falha antes de sair daqui e falha no WhatsApp: as duas deixam tentar de novo.
+  const campo = page.getByLabel(/^Mensagem para/);
+  for (const [texto, motivo] of [['desligado', 'O WhatsApp da clínica está desligado.'], ['recusada', 'O WhatsApp não aceitou.']] as const) {
+    await campo.fill(texto);
+    await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expect(mensagens.getByRole('alert')).toContainText(motivo);
+    await page.screenshot({ path: `capturas/conversa-falha-${texto}.png` });
+    await mensagens.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect(mensagens.getByRole('alert')).toHaveCount(0);
+    await expect(mensagens.getByText(texto, { exact: true })).toHaveCount(1);
+  }
+  await expect(mensagens.getByText('Vivi', { exact: false }).last()).toBeVisible();
+
   await page.context().clearCookies();
+  await page.request.get('http://127.0.0.1:3111/chegou-mensagem');
   await expect(page).toHaveURL(/\/entrar/, { timeout: 9_000 });
 });
 

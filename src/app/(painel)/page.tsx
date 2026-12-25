@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { coresDe, EstadoDaConsulta, Ponto } from '@/componentes/agenda/estado';
 import { cn } from '@/componentes/cn';
 import { BotaoDeLiberar } from '@/componentes/conversas/atendimento';
+import { Reler } from '@/componentes/tempo';
 import { Cabecalho, EstadoVazio, Recado } from '@/componentes/ui/basicos';
 import { Botao } from '@/componentes/ui/botao';
 import { dataDe, diaPorExtenso, estadoDaConsulta, horaDe, naClinica, nomeDoPaciente, resumoDoDia, somarDias } from '@/dominio/agenda';
@@ -41,12 +42,14 @@ export default async function Resumo() {
   const r = resumoDoDia(doDia(hoje));
   const ra = resumoDoDia(doDia(amanha));
   const proximas = doDia(hoje).filter((x) => Date.parse(x.fim) > agora);
-  const conversas = (pausadas.valor?.itens ?? []).toSorted((a, b) => (a.pausada_ate ?? '').localeCompare(b.pausada_ate ?? ''));
+  const conversas = (pausadas.valor?.itens ?? []).toSorted((a, b) => Number(b.aguardando_equipe) - Number(a.aguardando_equipe) || (a.pausada_ate ?? '').localeCompare(b.pausada_ate ?? ''));
+  const esperando = conversas.filter((x) => x.aguardando_equipe).length;
   const abertos = (pedidos.valor?.itens ?? []).toSorted((a, b) => a.prazo.localeCompare(b.prazo));
   const prazo = abertos[0] && textoDoPrazo(abertos[0].prazo, hoje);
 
   return (
     <div className="px-4 pb-10 md:px-6">
+      <Reler avisos={['conversa', 'agenda', 'pedido']} />
       <Cabecalho titulo={`${saudacao(new Date(agora), c.fuso)}, ${u.nome.split(' ')[0]}`}><span className="text-suave">{dataPorExtenso(new Date(agora), c.fuso)}</span></Cabecalho>
 
       <section aria-label="Números do dia" className="grid grid-cols-2 rounded-g border border-linha bg-superficie md:grid-cols-[1.7fr_1fr_1fr]">
@@ -62,7 +65,7 @@ export default async function Resumo() {
           ) : 'Nada marcado para hoje'}
         </Numero>
         <Numero valor={pausadas.valor && conversas.length} rotulo={plural(conversas.length, 'conversa pausada', 'conversas pausadas')} className="border-linha md:border-l">
-          {conversas[0]?.pausada_ate ? `A Clara volta às ${horaDe(conversas[0].pausada_ate)}` : 'A Clara está em todas'}
+          {esperando ? <span className="font-medium text-alerta">{esperando} esperando a equipe</span> : conversas.length ? 'Ninguém esperando' : 'A Clara está em todas'}
         </Numero>
         <Numero valor={pedidos.valor && abertos.length} rotulo={plural(abertos.length, 'pedido LGPD aberto', 'pedidos LGPD abertos')} className="border-l border-linha">
           {prazo ? <span className={prazo.dias <= 3 ? 'font-medium text-alerta' : ''}>{prazo.texto}</span> : 'Tudo respondido'}
@@ -125,7 +128,7 @@ export default async function Resumo() {
                   const nome = x.nome ?? mostrarTelefone(x.telefone);
                   return (
                     <li key={x.telefone} className="flex items-center gap-3 border-linha py-3 not-first:border-t">
-                      <Link href={`/conversas/${referencias().fechar(x.telefone)}`} scroll={false} className="-m-1 min-w-0 flex-1 rounded-p p-1 hover:bg-rebaixo"><span className="block truncate font-medium">{nome}</span>{x.pausada_ate && <span className="block text-legenda text-suave">Conversa pausada até {horaDe(x.pausada_ate)}</span>}</Link>
+                      <Link href={`/conversas/${referencias().fechar(x.telefone)}`} scroll={false} className="-m-1 min-w-0 flex-1 rounded-p p-1 hover:bg-rebaixo"><span className="block truncate font-medium">{nome}</span>{x.aguardando_equipe ? <span className="block text-legenda font-medium text-alerta">Esperando resposta da equipe</span> : x.pausada_ate && <span className="block text-legenda text-suave">Conversa pausada até {horaDe(x.pausada_ate)}</span>}</Link>
                       <BotaoDeLiberar telefone={x.telefone} nome={nome} />
                     </li>
                   );

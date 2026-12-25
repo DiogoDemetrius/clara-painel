@@ -8,6 +8,8 @@ import { cancelarConsulta, confirmarConsulta, registrarPresenca, remarcarConsult
 import { enderecoDaConversa } from '@/app/(painel)/conversas/acoes';
 import { type Consulta, dataDe, diaPorExtenso, estadoDaConsulta, horaDe, jaComecou, naClinica, nomeDoPaciente, quandoCurto, textoDoLembrete } from '@/dominio/agenda';
 import { type Clinica, nomeDoMedico } from '@/dominio/clinica';
+import { textoDaRemarcacao, textoDoCancelamento } from '@/dominio/conversas';
+import { useAvisarPaciente } from '../conversas/avisar';
 import { CopiarTelefone } from '../telefone';
 import { Recado } from '../ui/basicos';
 import { Botao } from '../ui/botao';
@@ -17,7 +19,7 @@ import { useAcao } from '../usar-acao';
 import { coresDe, EstadoDaConsulta, Ponto } from './estado';
 import { EscolherHorario, primeiraData, useHorarios } from './horarios';
 
-export const AVISE = 'Avise o paciente pelo celular da clínica.';
+const AVISE = 'O paciente ainda não sabe.';
 type Props = { consulta: Consulta; clinica: Clinica; agora: number; aoFechar: () => void; aoVer: (data: string) => void };
 
 export function DetalheDaConsulta(p: Props) {
@@ -33,6 +35,7 @@ function Resumo({ consulta: c, clinica, agora, aoFechar, aoRemarcar }: Props & {
   const [cancelando, setCancelando] = useState(false);
   const { ocupado, executar } = useAcao();
   const abrindo = useAcao();
+  const avisarPaciente = useAvisarPaciente();
   const medico = clinica.medicos.find((m) => m.id === c.medico_id);
   const estado = estadoDaConsulta(c, agora);
   const comecou = jaComecou(c, agora);
@@ -87,10 +90,10 @@ function Resumo({ consulta: c, clinica, agora, aoFechar, aoRemarcar }: Props & {
           <Linha termo={c.status === 'remarcada' ? 'Remarcada' : 'Marcada'}><span className="first-letter:uppercase inline-block">{quandoCurto(c.marcada_em, hoje)}</span></Linha>
         </dl>
       </Painel>
-      <Dialogo aberto={cancelando} aoMudar={setCancelando} titulo="Cancelar esta consulta?" descricao={`${nome}, ${diaPorExtenso(dataDe(c.inicio))} às ${horaDe(c.inicio)}. O horário volta a ficar livre e o paciente não é avisado: isso é com você.`}>
+      <Dialogo aberto={cancelando} aoMudar={setCancelando} titulo="Cancelar esta consulta?" descricao={`${nome}, ${diaPorExtenso(dataDe(c.inicio))} às ${horaDe(c.inicio)}. O horário volta a ficar livre e o paciente ainda precisa ser avisado. Depois de cancelar, o texto fica pronto para você enviar.`}>
         <div className="flex justify-end gap-2 max-md:grid max-md:grid-cols-2">
           <Botao onClick={() => setCancelando(false)}>Voltar</Botao>
-          <Botao tipo="perigo" ocupado={ocupado} onClick={() => executar(() => cancelarConsulta(c.google_event_id), () => { toast.success('Consulta cancelada', { description: AVISE }); aoFechar(); }, (f) => { setCancelando(false); toast.error(f.erro); })}>Cancelar consulta</Botao>
+          <Botao tipo="perigo" ocupado={ocupado} onClick={() => executar(() => cancelarConsulta(c.google_event_id), () => { toast.success('Consulta cancelada', { description: AVISE, duration: 12_000, action: { label: 'Avisar', onClick: () => void avisarPaciente(c.paciente.telefone, textoDoCancelamento({ nome: c.paciente.nome, clinica: clinica.nome, medico: c.medico_nome, inicio: c.inicio })) } }); aoFechar(); }, (f) => { setCancelando(false); toast.error(f.erro); })}>Cancelar consulta</Botao>
         </div>
       </Dialogo>
     </>
@@ -98,13 +101,19 @@ function Resumo({ consulta: c, clinica, agora, aoFechar, aoRemarcar }: Props & {
 }
 
 /** O que dizer depois de remarcar, igual no painel e no arrastar. */
-export function avisarRemarcada(nome: string, inicio: string, aoVer: (data: string) => void) {
+export function avisarRemarcada(c: Consulta, clinica: string, inicio: string, aoVer: (data: string) => void, aoAvisar: (telefone: string, texto: string) => Promise<void>) {
   const dia = dataDe(inicio);
-  toast.success(`${nome}: ${diaPorExtenso(dia)} às ${horaDe(inicio)}`, { description: AVISE, action: { label: 'Ver', onClick: () => aoVer(dia) } });
+  toast.success(`${nomeDoPaciente(c.paciente)}: ${diaPorExtenso(dia)} às ${horaDe(inicio)}`, {
+    description: AVISE,
+    duration: 12_000,
+    cancel: { label: 'Ver', onClick: () => aoVer(dia) },
+    action: { label: 'Avisar', onClick: () => void aoAvisar(c.paciente.telefone, textoDaRemarcacao({ nome: c.paciente.nome, clinica, medico: c.medico_nome, inicio })) },
+  });
 }
 
 function Remarcar({ consulta: c, clinica, agora, aoFechar, aoVer, aoVoltar }: Props & { aoVoltar: () => void }) {
   const medico = clinica.medicos.find((m) => m.id === c.medico_id)!;
+  const avisarPaciente = useAvisarPaciente();
   const [data, setData] = useState(() => primeiraData(medico, clinica, agora, dataDe(c.inicio)));
   const [inicio, setInicio] = useState<string>();
   const [erro, setErro] = useState<string>();
@@ -131,7 +140,7 @@ function Remarcar({ consulta: c, clinica, agora, aoFechar, aoVer, aoVoltar }: Pr
               ocupado={ocupado}
               onClick={() => executar(
                 () => remarcarConsulta(c.google_event_id, escolhido!),
-                () => { avisarRemarcada(nome, escolhido!, aoVer); aoFechar(); },
+                () => { avisarRemarcada(c, clinica.nome, escolhido!, aoVer, avisarPaciente); aoFechar(); },
                 (f) => {
                   if (f.codigo === 'horario_ocupado' || f.codigo === 'horario_invalido') {
                     setInicio(undefined);

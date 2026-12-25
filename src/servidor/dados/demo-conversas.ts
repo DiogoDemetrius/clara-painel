@@ -1,6 +1,6 @@
 import { type Consulta, dataDe, diaPorExtenso, horaDe } from '@/dominio/agenda';
 import { type Medico, nomeDoMedico } from '@/dominio/clinica';
-import type { TipoDePedido } from '@/dominio/conversas';
+import type { Mensagem, TipoDePedido } from '@/dominio/conversas';
 
 // Conversas inventadas, no jeito de falar da Clara. Combinam com a agenda da demonstração.
 export type Fala = { em: number; paciente: string; clara: string };
@@ -44,17 +44,17 @@ export function falasDoLembrete(nome: string, i: number, clinica: string, m: Med
   return r;
 }
 
-const FOTO = '[O paciente enviou uma foto ou vídeo. Você não vê o conteúdo: não descreva nem avalie. Veja FOTOS E VÍDEOS.]';
+const FOTO = '[foto]';
 const ASSUNTOS: ((n: string) => Par[])[] = [
   () => [['Vocês ficam abertos até que horas?', 'Atendemos de segunda a sexta, das 8h às 18h. A pediatria também atende no sábado, das 8h às 12h.'], ['Ótimo, valeu!', 'Por nada! Precisando, é só chamar.']],
   () => [['Preciso levar algum exame?', 'Se você tiver exames recentes, pode levar, sim. Eles ajudam bastante na consulta.'], ['Tenho um de sangue do mês passado', 'Ótimo, leve esse. E chegue uns 10 minutinhos antes, para fazer a ficha com calma.']],
-  (n) => [[`${FOTO}\nLegenda: olha como ficou hoje`, `Obrigada por enviar, ${n}! O médico vai avaliar isso na consulta.`], ['Tá bom, valeu!', 'Por nada! Até a consulta.']],
+  (n) => [[`${FOTO}olha como ficou hoje`, `Obrigada por enviar, ${n}! O médico vai avaliar isso na consulta.`], ['Tá bom, valeu!', 'Por nada! Até a consulta.']],
   (n) => [['Oi Clara, então, eu saio do trabalho às cinco e o trânsito nesse horário é complicado, se eu chegar uns dez minutinhos depois tem problema?', `Obrigada por avisar, ${n}! Até 10 minutos costuma dar certo. Se passar disso, me chama por aqui que a gente vê outro horário.`]],
   () => [['Vocês atendem por convênio?', 'O atendimento é particular, e a clínica entrega o recibo para você pedir o reembolso ao seu plano.'], ['Entendi', 'Ficou alguma dúvida? Posso ajudar com mais alguma coisa?'], ['Não, era só isso', 'Combinado! Qualquer coisa, é só me chamar.']],
 ];
 export const falasDoAssunto = (nome: string, i: number, fim: number) => ate(fim, ASSUNTOS[i % ASSUNTOS.length]!(primeiro(nome)));
 
-/** Resposta vazia: chegou depois da pausa, e a equipe responde pelo celular. */
+/** Resposta vazia: chegou depois da pausa, e quem responde é a equipe. */
 const PESSOA: Par[][] = [
   [['Oi, o recibo da minha última consulta veio com o CPF errado', 'Poxa, sinto muito por isso. Isso é com a recepção, que consegue corrigir o recibo. Posso passar a conversa para a equipe?'], ['Pode sim, por favor', 'Pronto! A equipe já foi avisada e vai continuar o atendimento por aqui.'], ['Obrigada! O CPF certo está no meu cadastro', '']],
   [['Bom dia, eu queria falar com uma pessoa', 'Bom dia! Claro. Já avisei a equipe, que vai continuar o atendimento por aqui.'], ['Tá bom, fico no aguardo', '']],
@@ -78,3 +78,16 @@ export const DESCONHECIDOS: { telefone: string; minutosAtras: number; pares: (cl
   { telefone: '+5561900000984', minutosAtras: 690, pares: (c) => [['Boa noite, desculpa a hora\nVocês fazem implante dentário?', `Boa noite! Aqui é a Clara, da ${c}. Não precisa se desculpar, eu atendo a qualquer hora. Implante dentário a clínica não faz: aqui temos dermatologia, cardiologia, pediatria e ortopedia.`], ['Ah entendi, obrigada', 'Por nada! Se precisar de uma dessas especialidades, é só me chamar.']] },
 ];
 export const falasDoDesconhecido = (d: (typeof DESCONHECIDOS)[number], clinica: string, agora: number) => ate(agora - d.minutosAtras * MIN, d.pares(clinica));
+
+const LEMBRETE = '[lembrete automático da clínica]';
+/** Cada linha do paciente é uma mensagem, como no WhatsApp. */
+export function mensagensDaFala({ em, paciente, clara }: Fala): (Omit<Mensagem, 'id' | 'em'> & { em: number })[] {
+  const nada = { usuario: null, motivo: null, em };
+  const lembrete = paciente === LEMBRETE;
+  const dele = lembrete ? [] : paciente.split('\n').filter(Boolean).map((t) => ({ ...nada, autor: 'paciente' as const, origem: 'whatsapp' as const, tipo: t.startsWith(FOTO) ? ('imagem' as const) : ('texto' as const), texto: t.replace(FOTO, ''), situacao: null }));
+  return clara ? [...dele, { ...nada, autor: lembrete ? 'sistema' : 'clara', origem: 'automatico', tipo: 'texto', texto: clara, situacao: 'lida' }] : dele;
+}
+export const DA_EQUIPE = 'Oi! Aqui é a Renata, da recepção. Já pedi o relatório para o médico e te mando ainda hoje, tá?';
+/** O que o paciente responde à equipe na demonstração. */
+export const RESPOSTAS = ['Ah, que bom! Valeu pela ajuda', 'Perfeito, combinado então', 'Tá ótimo, valeu por avisar!'];
+export const AO_VIVO = { paciente: 'Quero sim! De preferência de manhã', clara: 'Ótimo! De manhã a Dra. Lívia atende a partir das 8h. Para eu ver os horários, qual é o nome completo da criança?' };

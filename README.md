@@ -60,7 +60,7 @@ docker compose up -d --build --wait
 docker compose exec painel node scripts/usuario.ts "Ana Souza" ana@clinica.com
 ```
 
-3. Ponha HTTPS na frente (Caddy, Nginx ou outro) apontando para `127.0.0.1:3020`. Sem HTTPS, o login não funciona fora do próprio servidor. O proxy precisa repassar `Host` e acrescentar o endereço do cliente em `X-Forwarded-For`; o Caddy já faz os dois.
+3. Ponha HTTPS na frente (Caddy, Nginx ou outro) apontando para `127.0.0.1:3020`. Sem HTTPS, o login não funciona fora do próprio servidor. O proxy precisa repassar `Host` e acrescentar o endereço do cliente em `X-Forwarded-For`; o Caddy já faz os dois. A atualização ao vivo usa uma conexão que fica aberta em `/api/avisos`: o proxy não pode guardar nem comprimir essa resposta. O painel já pede isso ao Nginx, e o Caddy funciona sem ajuste.
 
 Depois de entrar, cadastre os médicos em **Médicos** (só administradores): nome, especialidade, o que atende, horários, duração, valores e agenda do Google. Vale na hora para a agenda e para a Clara. O horário e os valores padrão da clínica continuam na configuração da automação.
 
