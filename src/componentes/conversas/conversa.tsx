@@ -50,10 +50,10 @@ export function Conversa({ conversa: c, clinica, agora: doServidor, relogioParad
             </div>
           )}
         </div>
-        {c.mensagens.length || enviando ? <Mensagens key={c.telefone} telefone={c.telefone} mensagens={c.mensagens} respondendo={c.clara_respondendo && !pausada} hoje={hoje} rolagem={rolagem} /> : (
+        {c.mensagens.length || enviando ? <Mensagens key={`mensagens ${c.telefone}`} telefone={c.telefone} mensagens={c.mensagens} respondendo={c.clara_respondendo && !pausada} hoje={hoje} rolagem={rolagem} /> : (
           <div className="flex-1"><EstadoVazio icone={MessageCircleDashed} titulo="Nenhuma mensagem ainda">Escreva abaixo para começar, ou espere {nome} chamar a clínica.</EstadoVazio></div>
         )}
-        <Compositor key={c.telefone} telefone={c.telefone} nome={nome} pausada={pausada} aoEnviar={() => rolagem.current?.irAoFim()} />
+        <Compositor key={`resposta ${c.telefone}`} telefone={c.telefone} nome={nome} pausada={pausada} aoEnviar={() => rolagem.current?.irAoFim()} />
       </section>
       <aside aria-label="Dados do paciente" className="relative w-72 shrink-0 overflow-y-auto border-l border-linha px-5 py-5 max-[89.99rem]:hidden">{dados}</aside>
       <Painel aberto={vendoDados} aoFechar={() => setVendoDados(false)} titulo={nome} subtitulo={<CopiarTelefone telefone={c.telefone} />}>{dados}</Painel>
