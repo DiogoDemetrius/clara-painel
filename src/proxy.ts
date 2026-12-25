@@ -9,6 +9,7 @@ export function proxy(req: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",
@@ -23,4 +24,5 @@ export function proxy(req: NextRequest) {
   return r;
 }
 
-export const config = { matcher: ['/((?!_next/static|_next/image|marca/|api/saude).*)'] };
+// api/anexos fica de fora: o proxy guardaria e cortaria os envios grandes.
+export const config = { matcher: ['/((?!_next/static|_next/image|marca/|api/saude|api/anexos).*)'] };

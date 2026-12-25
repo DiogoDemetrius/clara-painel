@@ -26,7 +26,11 @@ describe('proteção', () => {
   it('toda rota com dados confere o login', () => {
     const rotas = arquivos('src/app').filter((f) => f.endsWith('route.ts') && !/\/(saude|marca)\//.test(f));
     expect(rotas.length).toBeGreaterThan(0);
-    for (const f of rotas) expect(ler(f), f).toMatch(/GET\(\) \{\n  const u = await exigirSessao\(\)/);
+    for (const f of rotas) {
+      const [todas, protegidas] = [/export (async )?(function|const) [A-Z]+\b/g, /export async function [A-Z]+\([^\n]*\{\n  const u = await exigirSessao\(\)/g].map((r) => ler(f).match(r)?.length);
+      expect(todas, f).toBeGreaterThan(0);
+      expect(protegidas, f).toBe(todas);
+    }
   });
   it('só api.ts usa o token, e só ele e o ambiente o citam', () => {
     const citam = arquivos('src').filter((f) => ler(f).includes('GESTAO_TOKEN'));

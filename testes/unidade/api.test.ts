@@ -65,7 +65,13 @@ describe('cliente da API de gestão', () => {
     await api.conversa('5561999990142', { limite: 100, antes_de: 40 });
     await api.enviarMensagem('5561999990142', 'Oi', 'abc');
     expect(f.mock.calls.at(-1)![1]).toMatchObject({ method: 'POST', body: '{"texto":"Oi","id_cliente":"abc"}' });
+    await api.enviarAnexo('5561999990142', { arquivo: new File(['x'], 'exame.pdf', { type: 'application/pdf' }), idCliente: 'abc', legenda: 'Oi', voz: false, duracao: 0 });
+    const enviado = f.mock.calls.at(-1)![1] as RequestInit;
+    expect(Object.fromEntries(enviado.body as FormData)).toMatchObject({ id_cliente: 'abc', legenda: 'Oi', voz: 'false', arquivo: { name: 'exame.pdf' } });
+    expect(Object.keys(enviado.headers!)).not.toContain('content-type'); // quem põe é o fetch, com o separador
+    await api.arquivo('5561999990142', 9, 'bytes=0-');
+    expect(f.mock.calls.at(-1)![1]).toMatchObject({ headers: { range: 'bytes=0-' } });
     await api.reenviarMensagem('5561999990142', 9);
-    expect(f.mock.calls.map((x) => String(x[0]).split('/v1')[1])).toEqual(['/agenda?de=2027-01-12&ate=2027-01-12', '/bloqueios/x', '/conversas?busca=ana&limite=6', '/conversas/5561999990142', '/conversas/5561999990142/pausar', '/privacidade', '/privacidade?abertos=false', '/privacidade/7/atender', '/pacientes/5561999990142', '/alertas?limite=200', '/auditoria?limite=500', '/auditoria?limite=500&deslocamento=500&ate_id=90&usuario=ana%40x.example&de=2027-01-01&ate=2027-01-12', '/pacientes/5561999990142', '/conversas?aguardando=true', '/conversas/5561999990142?limite=100&antes_de=40', '/conversas/5561999990142/mensagens', '/conversas/5561999990142/mensagens/9/reenviar']);
+    expect(f.mock.calls.map((x) => String(x[0]).split('/v1')[1])).toEqual(['/agenda?de=2027-01-12&ate=2027-01-12', '/bloqueios/x', '/conversas?busca=ana&limite=6', '/conversas/5561999990142', '/conversas/5561999990142/pausar', '/privacidade', '/privacidade?abertos=false', '/privacidade/7/atender', '/pacientes/5561999990142', '/alertas?limite=200', '/auditoria?limite=500', '/auditoria?limite=500&deslocamento=500&ate_id=90&usuario=ana%40x.example&de=2027-01-01&ate=2027-01-12', '/pacientes/5561999990142', '/conversas?aguardando=true', '/conversas/5561999990142?limite=100&antes_de=40', '/conversas/5561999990142/mensagens', '/conversas/5561999990142/anexos', '/conversas/5561999990142/mensagens/9/arquivo', '/conversas/5561999990142/mensagens/9/reenviar']);
   });
 });

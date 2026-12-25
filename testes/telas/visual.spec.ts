@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { DEMO, REAL } from '../../playwright.config';
-import { abrirDemo } from './apoio';
+import { abrirDemo, FOTO } from './apoio';
 
 /** Captura cada tela em capturas/ e confere acessibilidade AA e rolagem lateral. */
+test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
 const TAMANHOS = { computador: { width: 1440, height: 900 }, tablet: { width: 834, height: 1112 }, celular: { width: 390, height: 844 } };
 const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown> }[] = [
   { nome: 'resumo', rota: '/' },
@@ -18,6 +19,9 @@ const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown>
   { nome: 'conversa-pausada', rota: '/conversas', abrir: (p) => abrirConversa(p, 'Denise Carvalho') },
   { nome: 'conversas-aguardando', rota: '/conversas', abrir: async (p) => { await p.getByRole('button', { name: 'Aguardando', exact: true }).click(); await p.getByText('Esperando a equipe').first().waitFor(); } },
   { nome: 'conversa-respondida', rota: '/conversas', abrir: async (p) => { await abrirConversa(p, 'Denise Carvalho'); const c = p.getByLabel('Mensagem para Denise Carvalho'); await c.fill('Oi, Denise! Aqui é a recepção.\nJá corrigi o recibo e mando por aqui.'); await p.getByRole('button', { name: 'Enviar', exact: true }).click(); await p.getByRole('listitem').filter({ hasText: 'Já corrigi o recibo' }).last().getByRole('img', { name: 'Lida' }).waitFor(); await c.fill('Precisa de mais alguma coisa?'); } },
+  { nome: 'conversa-anexos', rota: '/conversas', abrir: async (p) => { await abrirConversa(p, 'Bento Macedo'); const f = p.locator('input[type=file]'); const pdf = { name: 'preparo-do-exame.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(180_000, 1) }; await f.setInputFiles([{ name: 'entrada.png', mimeType: 'image/png', buffer: FOTO }, pdf]); await p.getByPlaceholder('Escreva uma legenda').fill('Esta é a nossa entrada'); await p.getByRole('button', { name: 'Enviar', exact: true }).click(); await p.getByRole('listitem').filter({ hasText: 'preparo' }).last().getByRole('img', { name: 'Lida' }).waitFor(); await f.setInputFiles([{ name: 'mapa.png', mimeType: 'image/png', buffer: FOTO }, pdf]); } },
+  { nome: 'conversa-gravando', rota: '/conversas', abrir: async (p) => { await abrirConversa(p, 'Teresa Nogueira'); await p.getByRole('button', { name: 'Gravar áudio' }).click(); await p.getByRole('group', { name: 'Gravação de áudio' }).getByText('0:03').waitFor(); await p.getByRole('button', { name: 'Enviar áudio' }).click(); await p.getByRole('listitem').filter({ has: p.getByRole('slider') }).last().getByRole('img', { name: 'Lida' }).waitFor(); await p.getByRole('button', { name: 'Gravar áudio' }).click(); await p.getByText('0:02', { exact: true }).last().waitFor(); } },
+  { nome: 'conversa-anexar', rota: '/conversas', abrir: async (p) => { await abrirConversa(p, 'Teresa Nogueira'); await p.getByRole('button', { name: 'Anexar' }).click(); } },
   { nome: 'agenda-cancelada', rota: '/agenda', abrir: async (p) => { await primeira(p, /Confirmada/).click(); await p.getByRole('button', { name: 'Cancelar consulta' }).click(); await p.getByRole('dialog', { name: 'Cancelar esta consulta?' }).getByRole('button', { name: 'Cancelar consulta' }).click(); await p.getByRole('button', { name: 'Avisar', exact: true }).waitFor(); } },
   { nome: 'conversa-dados', rota: '/conversas', abrir: async (p) => { await abrirConversa(p, 'Bento Macedo'); const b = p.getByRole('button', { name: 'Dados do paciente' }); if (await b.isVisible()) await b.click(); } },
   { nome: 'pedidos', rota: '/pedidos' },
@@ -67,6 +71,7 @@ async function conferir(page: Page, arquivo: string) {
   // O prazo cabe inteiro na faixa.
   if (arquivo.startsWith('pedidos-computador') || arquivo.startsWith('pedidos-celular'))
     expect(await page.getByText(/^(Vence|até )/).evaluateAll((e) => e.filter((x) => x.scrollWidth > x.clientWidth || x.getBoundingClientRect().right > x.parentElement!.getBoundingClientRect().right).length), 'prazo cortado').toBe(0);
+  await expect(page).toHaveTitle(/./); // uma atualização ao vivo troca o título por um instante
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' | ')}`)).toEqual([]);
 }

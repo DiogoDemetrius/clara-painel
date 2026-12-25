@@ -6,6 +6,7 @@ const e = { inicio: '08:00', fim: '18:00', almoco: { inicio: '12:00', fim: '13:0
 const CLINICA = {
   nome: 'Clínica dos Testes', fuso: 'America/Sao_Paulo', equipe_humana: false, pausa_automatica_minutos: 30, prazo_cancelamento_horas: 24,
   antecedencia_minima_horas: 2, janela_agendamento_dias: 30, lembretes: { ativos: true, horas_antes: 24 },
+  anexos: { tamanho_max_mb: 1, tipos: ['image/png', 'text/html', 'application/pdf', 'audio/webm', 'audio/ogg'] },
   medicos: [{ id: 'principal', nome: '', especialidade: 'Nutrologia', duracao_minutos: 40, horarios: { seg: e, ter: e, qua: e, qui: e, sex: e, sab: null, dom: null } }],
 };
 // Cadastro de médicos de quem testa essa tela.
@@ -24,6 +25,7 @@ const msg = (id: number, autor: string, texto: string, mais = {}) => ({ id, auto
 const vivas: ReturnType<typeof msg>[] = Array.from({ length: 130 }, (_, i) => msg(i + 1, i % 2 ? 'clara' : 'paciente', `${i % 2 ? 'Resposta' : 'Mensagem'} ${i + 1}`));
 const abertas = new Set<import('node:http').ServerResponse>();
 const avisar = (evento: string, dados: unknown) => { for (const r of abertas) r.write(`event: ${evento}\ndata: ${JSON.stringify(dados)}\n\n`); };
+const guardados = new Map<number, { mime: string; bytes: Buffer }>();
 const envios = new Map<string, number>();
 let desligado = false;
 let leituras = 0;
@@ -72,6 +74,24 @@ createServer((req, res) => {
       Object.assign(m, { situacao: 'entregue', motivo: null });
       avisar('conversa', { telefone: VIVA });
       return responder(202, m);
+    }
+    const arquivo = /\/mensagens\/(\d+)\/arquivo$/.exec(rota.pathname);
+    if (arquivo) {
+      const g = guardados.get(Number(arquivo[1]));
+      return g ? void res.writeHead(200, { 'content-type': g.mime }).end(g.bytes) : responder(404, { codigo: 'arquivo_nao_encontrado', mensagem: 'x' });
+    }
+    if (rota.pathname.endsWith('/anexos')) {
+      const partes: Buffer[] = [];
+      return void req.on('data', (x: Buffer) => partes.push(x)).on('end', async () => {
+        const f = await new Response(Buffer.concat(partes), { headers: { 'content-type': req.headers['content-type']! } }).formData();
+        const a = f.get('arquivo') as File;
+        const id = vivas.length + 1;
+        guardados.set(id, { mime: a.type, bytes: Buffer.from(await a.arrayBuffer()) });
+        const legenda = String(f.get('legenda')) || null;
+        vivas.push(msg(id, 'equipe', legenda ?? '', { origem: 'painel', usuario: 'vivo@testes.example', situacao: 'enviada', tipo: 'outro', arquivo: { nome: a.name, mime: a.type, tamanho: a.size, duracao: null, legenda } }));
+        responder(202, vivas.at(-1));
+        avisar('conversa', { telefone: VIVA });
+      });
     }
     if (req.method === 'POST') {
       let corpo = '';

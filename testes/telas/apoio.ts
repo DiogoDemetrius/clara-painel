@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { crc32, deflateSync } from 'node:zlib';
 import { expect, type Page } from '@playwright/test';
 import { BANCO, DEMO, REAL } from '../../playwright.config';
 
@@ -33,3 +34,22 @@ export async function abrirDemo(p: Page, rota = '/', perfil = 'administrador') {
   sessoes.set(perfil, await p.context().cookies());
   if (rota !== '/') await p.goto(DEMO + rota);
 }
+
+/** PNG de 320x240 com um degradê, no lugar de uma foto. */
+export const FOTO = (() => {
+  const [w, h] = [320, 240];
+  const linhas = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) linhas.set([90 + (x >> 2), 140 + (y >> 2), 150 - (x >> 3)], y * (w * 3 + 1) + 1 + x * 3);
+  const bloco = (tipo: string, dados: Buffer) => {
+    const corpo = Buffer.concat([Buffer.from(tipo), dados]);
+    const [t, c] = [Buffer.alloc(4), Buffer.alloc(4)];
+    t.writeUInt32BE(dados.length);
+    c.writeUInt32BE(crc32(corpo));
+    return Buffer.concat([t, corpo, c]);
+  };
+  const topo = Buffer.alloc(13);
+  topo.writeUInt32BE(w);
+  topo.writeUInt32BE(h, 4);
+  topo.set([8, 2], 8);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), bloco('IHDR', topo), bloco('IDAT', deflateSync(linhas)), bloco('IEND', Buffer.alloc(0))]);
+})();

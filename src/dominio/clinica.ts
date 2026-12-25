@@ -1,3 +1,5 @@
+import type { RegrasDeAnexo } from './anexos';
+
 /** Formatos de GET /clinica e textos derivados. */
 export const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'] as const;
 export type Dia = (typeof DIAS)[number];
@@ -18,6 +20,8 @@ export type Clinica = {
   antecedencia_minima_horas: number;
   janela_agendamento_dias: number;
   lembretes: { ativos: boolean; horas_antes: number };
+  /** Só vem se a automação aceita arquivos. */
+  anexos?: RegrasDeAnexo;
   medicos: Medico[];
 };
 

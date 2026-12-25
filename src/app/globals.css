@@ -46,6 +46,7 @@
   --radius-m: 10px;
   --radius-g: 14px;
   --radius-gg: 20px;
+  --radius-caixa: 24px;
   --radius-full: 999px;
 
   --shadow-*: initial;
@@ -77,6 +78,14 @@
   button:not(:disabled), [role="menuitem"], [role="menuitemradio"], label[for] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--acao); outline-offset: 2px; }
   ::selection { background: var(--acao-suave); }
+}
+
+/* Barra do áudio, na cor do texto em volta. --lido vai de 0% a 100%. */
+@utility barra-de-audio {
+  appearance: none;
+  background: linear-gradient(currentColor, currentColor) left / var(--lido) 4px no-repeat, linear-gradient(color-mix(in srgb, currentColor 35%, transparent), color-mix(in srgb, currentColor 35%, transparent)) left / 100% 4px no-repeat;
+  &::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 999px; background: currentColor; }
+  &::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 999px; background: currentColor; }
 }
 
 /* Bloqueio: textura discreta, nunca uma cor cheia. */

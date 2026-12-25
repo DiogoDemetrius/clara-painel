@@ -9,7 +9,8 @@ import { comNegrito, falasPorDia, juntarMensagens, type MensagemNaTela, PAGINA_D
 import { cn } from '../cn';
 import { Botao } from '../ui/botao';
 import { useAcao } from '../usar-acao';
-import { descartar, enviar, type Pendente, useCaixa } from './envios';
+import { Arquivo } from './arquivo';
+import { descartar, enviar, type Pendente, urlDo, useCaixa } from './envios';
 
 const balao = 'w-fit max-w-[85%] rounded-g px-3.5 py-2.5 wrap-anywhere whitespace-pre-wrap md:max-w-[34rem]';
 const daClinica = 'justify-self-end rounded-br-[4px]';
@@ -32,7 +33,17 @@ function quem(m: MensagemNaTela) {
 function Texto({ children }: { children: string }) {
   return comNegrito(children).map((x, n) => (n % 2 ? <strong key={n} className="font-semibold">{x}</strong> : <Fragment key={n}>{x}</Fragment>));
 }
-function Conteudo({ m }: { m: MensagemNaTela }) {
+function Conteudo({ m, arquivos }: { m: MensagemNaTela; arquivos: string }) {
+  if (m.arquivo) {
+    const audio = m.tipo === 'audio';
+    const escrito = audio ? m.texto.trim() : m.arquivo.legenda?.trim();
+    return (
+      <>
+        <Arquivo a={m.arquivo} src={`${arquivos}/${m.id}`} />
+        {escrito && <span className={cn('mt-1.5 block', audio && 'text-legenda')}>{audio && <span className="sr-only">Transcrição: </span>}<Texto>{escrito}</Texto></span>}
+      </>
+    );
+  }
   return partesDaMensagem(m).map((p, n) => p.tipo === 'anexo'
     ? <span key={n} className={cn('flex items-center gap-1.5', m.autor === 'paciente' && 'text-suave')}><Paperclip className="size-3.5 shrink-0" aria-hidden />{p.texto}</span>
     : <span key={n} className="block"><Texto>{p.texto}</Texto></span>);
@@ -48,7 +59,7 @@ function Falhou({ motivo, ocupado, aoTentar, aoDescartar }: { motivo: string; oc
   );
 }
 
-function Fala({ mensagens, telefone }: { mensagens: MensagemNaTela[]; telefone: string }) {
+function Fala({ mensagens, telefone, arquivos }: { mensagens: MensagemNaTela[]; telefone: string; arquivos: string }) {
   const { ocupado, executar } = useAcao();
   const m = mensagens[0]!;
   const ultima = mensagens.at(-1)!;
@@ -59,7 +70,7 @@ function Fala({ mensagens, telefone }: { mensagens: MensagemNaTela[]; telefone: 
       <span className={cn('text-legenda text-suave', paciente ? 'sr-only' : 'justify-self-end')}>{quem(m)}<span className="sr-only">: </span></span>
       {mensagens.map((x) => (
         <Fragment key={x.id}>
-          <div className={cn(balao, paciente ? 'rounded-bl-[4px] border border-linha bg-superficie' : m.autor === 'equipe' ? daEquipe : cn(daClinica, 'bg-acao-suave'))}><Conteudo m={x} /></div>
+          <div className={cn(balao, paciente ? 'rounded-bl-[4px] border border-linha bg-superficie' : m.autor === 'equipe' ? daEquipe : cn(daClinica, 'bg-acao-suave'))}><Conteudo m={x} arquivos={arquivos} /></div>
           {x.situacao === 'falhou' && <Falhou motivo={x.motivo ?? ''} ocupado={ocupado} aoTentar={() => executar(() => reenviarMensagem(telefone, x.id), () => {})} />}
         </Fragment>
       ))}
@@ -74,19 +85,19 @@ function Fala({ mensagens, telefone }: { mensagens: MensagemNaTela[]; telefone: 
 function Enviando({ p, telefone }: { p: Pendente; telefone: string }) {
   return (
     <li className="grid grid-cols-1 gap-1">
-      <div className={cn(balao, daEquipe)}><span className="sr-only">Você: </span><Texto>{p.texto}</Texto></div>
+      <div className={cn(balao, daEquipe)}><span className="sr-only">Você: </span>{p.arquivo && <Arquivo a={{ nome: p.arquivo.name, mime: p.arquivo.type, tamanho: p.arquivo.size, duracao: p.voz ?? null, legenda: null }} src={urlDo(p.arquivo)} />}{p.texto && <span className={cn('block', p.arquivo && 'mt-1.5')}><Texto>{p.texto}</Texto></span>}</div>
       {p.erro
-        ? <Falhou motivo={p.erro} aoTentar={() => void enviar(telefone, p.texto, p.idCliente)} aoDescartar={() => descartar(telefone, p.idCliente)} />
+        ? <Falhou motivo={p.erro} aoTentar={() => void enviar(telefone, p, p.idCliente)} aoDescartar={() => descartar(telefone, p)} />
         : <span className="flex items-center justify-self-end text-legenda text-suave"><Clock role="img" aria-label="Enviando" className="size-4" /></span>}
     </li>
   );
 }
 
 export type Rolagem = { irAoFim: () => void };
-type Props = { telefone: string; mensagens: MensagemNaTela[]; respondendo: boolean; hoje: string; rolagem: RefObject<Rolagem | null> };
+type Props = { telefone: string; /** Endereço dos arquivos desta conversa. */ arquivos: string; mensagens: MensagemNaTela[]; respondendo: boolean; hoje: string; rolagem: RefObject<Rolagem | null> };
 
 /** Paciente à esquerda, clínica à direita, como no WhatsApp. A equipe tem a cor forte; a Clara, a suave. */
-export function Mensagens({ telefone, mensagens, respondendo, hoje, rolagem }: Props) {
+export function Mensagens({ telefone, arquivos, mensagens, respondendo, hoje, rolagem }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const fim = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
@@ -133,7 +144,10 @@ export function Mensagens({ telefone, mensagens, respondendo, hoje, rolagem }: P
   useEffect(() => {
     const o = new IntersectionObserver(([e]) => { noFim.current = e!.isIntersecting; if (e!.isIntersecting) setAbaixo(false); }, { rootMargin: '0px 0px 120px' });
     o.observe(fim.current!);
-    return () => o.disconnect();
+    // O campo de resposta cresceu: a última mensagem continua à vista.
+    const r = new ResizeObserver(() => { if (noFim.current) fim.current?.scrollIntoView({ block: 'end' }); });
+    r.observe(area.current!);
+    return () => { o.disconnect(); r.disconnect(); };
   }, []);
 
   return (
@@ -143,7 +157,7 @@ export function Mensagens({ telefone, mensagens, respondendo, hoje, rolagem }: P
         {falasPorDia(vistas).map((d) => (
           <section key={d.data} aria-label={nomeDoDia(d.data, hoje)}>
             <h2 className="pt-6 pb-3 text-center text-legenda font-medium text-suave first-letter:uppercase">{nomeDoDia(d.data, hoje)}</h2>
-            <ol className="grid grid-cols-1 gap-4">{d.falas.map((f) => <Fala key={f.mensagens[0]!.id} mensagens={f.mensagens} telefone={telefone} />)}</ol>
+            <ol className="grid grid-cols-1 gap-4">{d.falas.map((f) => <Fala key={f.mensagens[0]!.id} mensagens={f.mensagens} telefone={telefone} arquivos={arquivos} />)}</ol>
           </section>
         ))}
         {naFila.length > 0 && <ol aria-label="Enviando" className="grid grid-cols-1 gap-3 pt-4">{naFila.map((p) => <Enviando key={p.idCliente} p={p} telefone={telefone} />)}</ol>}
@@ -152,7 +166,7 @@ export function Mensagens({ telefone, mensagens, respondendo, hoje, rolagem }: P
         </p>
         <div ref={fim} className="h-6 scroll-mb-48 md:scroll-mb-0" />
       </div>
-      {abaixo && <Botao onClick={irAoFim} className="bottom-3 left-1/2 -translate-x-1/2 shadow-alta max-md:fixed max-md:bottom-44 md:absolute"><ArrowDown aria-hidden />Mensagem nova</Botao>}
+      {abaixo && <Botao onClick={irAoFim} className="bottom-3 left-1/2 -translate-x-1/2 shadow-alta max-md:fixed max-md:bottom-40 md:absolute"><ArrowDown aria-hidden />Mensagem nova</Botao>}
     </div>
   );
 }

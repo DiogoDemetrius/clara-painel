@@ -57,6 +57,8 @@ const ROTAS: { [M in keyof FonteDeDados]: (...a: Parameters<FonteDeDados[M]>) =>
   conversas: (f) => ['GET', `/conversas${f.busca ? '?busca=x' : f.pausadas ? '?pausadas=true' : ''}`],
   conversa: (t) => ['GET', `/conversas/${so(t)}`],
   enviarMensagem: (t) => ['POST', `/conversas/${so(t)}/mensagens`],
+  enviarAnexo: (t) => ['POST', `/conversas/${so(t)}/anexos`],
+  arquivo: (t, id) => ['GET', `/conversas/${so(t)}/mensagens/${id}/arquivo`],
   reenviarMensagem: (t, id) => ['POST', `/conversas/${so(t)}/mensagens/${id}/reenviar`],
   pausar: (t) => ['POST', `/conversas/${so(t)}/pausar`],
   liberar: (t) => ['POST', `/conversas/${so(t)}/liberar`],

@@ -92,7 +92,7 @@ test('responde ao paciente: pausa a Clara, mostra a situação e recebe a respos
   await item(page, 'Marcos Vilela').click();
   const campo = page.getByLabel('Mensagem para Marcos Vilela');
   const mensagens = page.getByRole('region', { name: 'Mensagens' });
-  await expect(page.getByText('Se você responder, ela para nesta conversa.')).toBeVisible();
+  await expect(page.getByText('Se você responder, a Clara para nesta conversa.')).toBeVisible();
   await campo.press('Enter');
   await campo.fill('Oi, Marcos!');
   await campo.press('Shift+Enter');
@@ -172,6 +172,16 @@ test('ao vivo: mensagem nova, antigas, falhas de envio e fim da sessão', async 
     await expect(mensagens.getByText(texto, { exact: true })).toHaveCount(1);
   }
   await expect(mensagens.getByText('Vivi', { exact: false }).last()).toBeVisible();
+
+  // Arquivo pela API: chega inteiro, e um HTML nunca abre dentro do painel.
+  await page.locator('input[type=file]').setInputFiles({ name: 'pagina.html', mimeType: 'text/html', buffer: Buffer.from('<script>alert(1)</script>') });
+  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+  const link = mensagens.getByRole('link', { name: /pagina\.html/ });
+  await expect(link).toHaveAttribute('href', /^\/api\/arquivos\/[\w-]+\/\d+$/);
+  const arquivo = await page.request.get(new URL((await link.getAttribute('href'))!, page.url()).href);
+  expect([await arquivo.text(), arquivo.headers()['content-type'], arquivo.headers()['content-disposition']]).toEqual(['<script>alert(1)</script>', 'application/octet-stream', 'attachment']);
+  await page.locator('input[type=file]').setInputFiles({ name: 'grande.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(1024 * 1024 + 1) });
+  await expect(page.getByText('Passa de 1 MB: grande.pdf')).toBeVisible();
 
   await page.context().clearCookies();
   await page.request.get('http://127.0.0.1:3111/chegou-mensagem');

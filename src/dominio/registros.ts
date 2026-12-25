@@ -52,9 +52,9 @@ export function descreverAcesso({ metodo, rota }: Pick<Acesso, 'metodo' | 'rota'
     case 'POST consultas': return id ? r(NA_CONSULTA[acao] ?? 'Mudou uma consulta') : r('Marcou uma consulta');
     case 'POST bloqueios': return r('Bloqueou um horário');
     case 'DELETE bloqueios': return r('Removeu um bloqueio');
-    case 'GET conversas': return id ? r('Abriu uma conversa', final(id)) : q.get('busca') ? r('Buscou conversas', 'termo oculto') : r('Viu a lista de conversas', q.get('pausadas') === 'true' ? 'pausadas' : '');
+    case 'GET conversas': return acao === 'mensagens' && id ? r('Abriu um arquivo da conversa', final(id)) : id ? r('Abriu uma conversa', final(id)) : q.get('busca') ? r('Buscou conversas', 'termo oculto') : r('Viu a lista de conversas', q.get('pausadas') === 'true' ? 'pausadas' : '');
     case 'GET eventos': return r('Ligou a atualização ao vivo');
-    case 'POST conversas': return r(acao === 'mensagens' ? (passo === 'reenviar' ? 'Reenviou uma mensagem' : 'Escreveu para um paciente') : acao === 'pausar' ? 'Pausou a Clara' : acao === 'liberar' ? 'Liberou a Clara' : 'Mudou uma conversa', final(id));
+    case 'POST conversas': return r(acao === 'anexos' ? 'Enviou um arquivo a um paciente' : acao === 'mensagens' ? (passo === 'reenviar' ? 'Reenviou uma mensagem' : 'Escreveu para um paciente') : acao === 'pausar' ? 'Pausou a Clara' : acao === 'liberar' ? 'Liberou a Clara' : 'Mudou uma conversa', final(id));
     case 'GET privacidade': return r('Viu os pedidos LGPD');
     case 'POST privacidade': return r('Atendeu um pedido LGPD', /^\d{1,9}$/.test(id) ? `nº ${id}` : '');
     case 'PATCH pacientes': return r('Corrigiu o nome de um paciente', final(id));

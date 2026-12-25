@@ -1,3 +1,4 @@
+import type { Arquivo } from './anexos';
 import { type Consulta, dataDe, diaPorExtenso, horaDe, somarDias } from './agenda';
 
 export type Conversa = {
@@ -23,6 +24,8 @@ export type Mensagem = {
   usuario: string | null;
   tipo: 'texto' | 'audio' | 'imagem' | 'pdf' | 'outro';
   texto: string;
+  /** Foto, áudio ou documento guardado. Mensagens antigas não têm. */
+  arquivo?: Arquivo | null;
   /** Só no que a clínica envia. */
   situacao: 'enviando' | 'enviada' | 'entregue' | 'lida' | 'falhou' | null;
   /** Por que falhou, já escrito para a pessoa. */

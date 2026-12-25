@@ -32,7 +32,7 @@ export function Conversa({ conversa: c, clinica, agora: doServidor, relogioParad
   const dados = <DadosDaPessoa conversa={c} clinica={clinica} agora={agora} hoje={hoje} />;
   return (
     <div className="flex min-h-0 flex-1">
-      <section aria-label={`Conversa com ${nome}`} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <section aria-label={`Conversa com ${nome}`} className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="z-20 border-b border-linha bg-fundo max-md:sticky max-md:top-0">
           <header className="flex items-center gap-2 px-4 py-3 md:px-6">
             <Botao asChild tipo="discreto" tamanho="icone" className="-ml-3 md:hidden"><Link href="/conversas" aria-label="Voltar para as conversas"><ArrowLeft aria-hidden /></Link></Botao>
@@ -50,10 +50,10 @@ export function Conversa({ conversa: c, clinica, agora: doServidor, relogioParad
             </div>
           )}
         </div>
-        {c.mensagens.length || enviando ? <Mensagens key={`mensagens ${c.telefone}`} telefone={c.telefone} mensagens={c.mensagens} respondendo={c.clara_respondendo && !pausada} hoje={hoje} rolagem={rolagem} /> : (
+        {c.mensagens.length || enviando ? <Mensagens key={`mensagens ${c.telefone}`} telefone={c.telefone} arquivos={`/api/arquivos/${c.ref}`} mensagens={c.mensagens} respondendo={c.clara_respondendo && !pausada} hoje={hoje} rolagem={rolagem} /> : (
           <div className="flex-1"><EstadoVazio icone={MessageCircleDashed} titulo="Nenhuma mensagem ainda">Escreva abaixo para começar, ou espere {nome} chamar a clínica.</EstadoVazio></div>
         )}
-        <Compositor key={`resposta ${c.telefone}`} telefone={c.telefone} nome={nome} pausada={pausada} aoEnviar={() => rolagem.current?.irAoFim()} />
+        <Compositor key={`resposta ${c.telefone}`} telefone={c.telefone} nome={nome} pausada={pausada} anexos={clinica.anexos} aoEnviar={() => rolagem.current?.irAoFim()} />
       </section>
       <aside aria-label="Dados do paciente" className="relative w-72 shrink-0 overflow-y-auto border-l border-linha px-5 py-5 max-[89.99rem]:hidden">{dados}</aside>
       <Painel aberto={vendoDados} aoFechar={() => setVendoDados(false)} titulo={nome} subtitulo={<CopiarTelefone telefone={c.telefone} />}>{dados}</Painel>

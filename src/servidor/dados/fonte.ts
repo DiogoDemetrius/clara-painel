@@ -9,6 +9,8 @@ export type NovoBloqueio = { titulo: string; medico_id: string | null; dia_intei
 export type BloqueioCriado = { id: string; medicos_afetados: string[]; consultas_no_periodo: number };
 export type FiltroDeConversas = { busca?: string; pausadas?: boolean; aguardando?: boolean; limite?: number; deslocamento?: number };
 
+export type NovoAnexo = { arquivo: File; idCliente: string; legenda: string; /** Gravado na hora: chega como mensagem de voz. */ voz: boolean; duracao: number };
+
 /** O que as telas podem pedir. Há duas versões: a API de gestão e a demonstração. */
 export interface FonteDeDados {
   clinica(): Promise<Clinica>;
@@ -32,6 +34,10 @@ export interface FonteDeDados {
   conversa(telefone: string, f?: { limite?: number; antes_de?: number }): Promise<ConversaCompleta>;
   /** Pausa a Clara. Repetir com o mesmo `idCliente` não envia de novo. `por` só é usado na demonstração. */
   enviarMensagem(telefone: string, texto: string, idCliente: string, por: string): Promise<Mensagem>;
+  /** Como `enviarMensagem`, com um arquivo. */
+  enviarAnexo(telefone: string, a: NovoAnexo, por: string): Promise<Mensagem>;
+  /** O conteúdo do arquivo de uma mensagem, inteiro ou só o trecho pedido (cabeçalho Range). */
+  arquivo(telefone: string, id: number, trecho?: string): Promise<Response>;
   reenviarMensagem(telefone: string, id: number): Promise<Mensagem>;
   pausar(telefone: string): Promise<unknown>;
   liberar(telefone: string): Promise<unknown>;

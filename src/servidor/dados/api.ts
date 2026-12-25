@@ -4,9 +4,9 @@ import type { Conversa, ConversaCompleta, Exclusao, Mensagem, Pedido } from '@/d
 import type { CadastroDeMedicos, DadosDoMedico, MedicoCadastrado } from '@/dominio/medicos';
 import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 import { ErroDaApi, erroDaResposta, semConexao } from './erros';
-import type { BloqueioCriado, FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
+import type { BloqueioCriado, FiltroDeConversas, FonteDeDados, NovaConsulta, NovoAnexo, NovoBloqueio } from './fonte';
 
-type Opcoes = { rota?: Record<string, string>; busca?: Record<string, string | undefined>; corpo?: unknown };
+type Opcoes = { rota?: Record<string, string>; busca?: Record<string, string | undefined>; corpo?: unknown; formulario?: FormData };
 export type Config = { url: string; token: string; usuario: string; registrar?: (linha: string) => void };
 
 /** Cliente da API de gestão. Só roda no servidor: é o único lugar que usa o token. */
@@ -69,6 +69,23 @@ export class DadosDaApi implements FonteDeDados {
   enviarMensagem(telefone: string, texto: string, idCliente: string) {
     return this.#chamar<Mensagem>('POST', '/conversas/:telefone/mensagens', { rota: { telefone }, corpo: { texto, id_cliente: idCliente } });
   }
+  enviarAnexo(telefone: string, a: NovoAnexo) {
+    const formulario = new FormData();
+    for (const [n, v] of Object.entries({ id_cliente: a.idCliente, legenda: a.legenda, voz: String(a.voz), duracao: String(a.duracao) })) formulario.set(n, v);
+    formulario.set('arquivo', a.arquivo);
+    return this.#chamar<Mensagem>('POST', '/conversas/:telefone/anexos', { rota: { telefone }, formulario });
+  }
+  async arquivo(telefone: string, id: number, trecho?: string) {
+    const { url, token, usuario, registrar = console.error } = this.#config;
+    const r = await fetch(`${url}/conversas/${encodeURIComponent(telefone)}/mensagens/${id}/arquivo`, {
+      headers: { authorization: `Bearer ${token}`, 'x-gestao-usuario': usuario, ...(trecho && { range: trecho }) }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(60_000),
+    }).catch(() => undefined);
+    if (r?.ok) return r;
+    await r?.body?.cancel();
+    if (r?.status === 404) throw new ErroDaApi('arquivo_nao_encontrado', 'Esse arquivo não está mais guardado.', 404);
+    registrar(`API de gestão: GET /conversas/:telefone/mensagens/:id/arquivo ${r ? `respondeu ${r.status}` : 'sem resposta'}`);
+    throw semConexao();
+  }
   reenviarMensagem(telefone: string, id: number) {
     return this.#chamar<Mensagem>('POST', '/conversas/:telefone/mensagens/:id/reenviar', { rota: { telefone, id: String(id) } });
   }
@@ -129,10 +146,10 @@ export class DadosDaApi implements FonteDeDados {
           'x-gestao-usuario': usuario,
           ...(o.corpo === undefined ? {} : { 'content-type': 'application/json' }),
         },
-        body: o.corpo === undefined ? undefined : JSON.stringify(o.corpo),
+        body: o.formulario ?? (o.corpo === undefined ? undefined : JSON.stringify(o.corpo)),
         cache: 'no-store',
         redirect: 'error',
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(o.formulario ? 90_000 : 20_000),
       });
       const texto = await r.text();
       try {

@@ -10,7 +10,9 @@ import { AO_VIVO, DESCONHECIDOS, DA_EQUIPE, type Fala, falasComPessoa, falasDaMa
 import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 import { acessosIniciais, alertasIniciais } from './demo-registros';
 import { ErroDaApi } from './erros';
-import type { FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
+import { Gaveta } from './gaveta';
+import { familia } from '@/dominio/anexos';
+import type { FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio, NovoAnexo } from './fonte';
 
 // Tudo aqui é inventado: nenhuma clínica, médico ou paciente real.
 const dia = (inicio: string, fim: string): Expediente => ({ inicio, fim, almoco: { inicio: '12:00', fim: '13:00' } });
@@ -19,6 +21,7 @@ const semana = (e: Expediente, sab: Expediente | null = null): Medico['horarios'
 const CLINICA: Omit<Clinica, 'medicos'> = {
   nome: 'Clínica Aurora',
   fuso: 'America/Sao_Paulo',
+  anexos: { tamanho_max_mb: 5, tipos: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'audio/ogg', 'audio/webm', 'audio/mp4', 'audio/mpeg', 'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] },
   equipe_humana: true,
   pausa_automatica_minutos: 60,
   prazo_cancelamento_horas: 24,
@@ -103,6 +106,7 @@ export class DadosDeDemonstracao implements FonteDeDados {
   private readonly pausas = new Map<string, number>();
   private falas?: Map<string, Guardada[]>;
   private readonly enviadas = new Map<string, { telefone: string; id: number }>();
+  private readonly arquivos = new Gaveta();
   private readonly ouvintes = new Set<(a: Aviso) => void>();
   private respondendo?: string;
   private aoVivo = false;
@@ -280,13 +284,33 @@ export class DadosDeDemonstracao implements FonteDeDados {
     };
   }
   async enviarMensagem(digitado: string, texto: string, idCliente: string, por: string) {
+    return this.enviar(digitado, idCliente, { usuario: por, tipo: 'texto', texto: texto.trim() });
+  }
+  async enviarAnexo(digitado: string, { arquivo: a, idCliente, legenda, duracao }: NovoAnexo, por: string) {
+    const bytes = new Uint8Array(await a.arrayBuffer());
+    const tipo = ({ image: 'imagem', video: 'imagem', audio: 'audio', documento: a.type === 'application/pdf' ? 'pdf' : 'outro' } as const)[familia(a.type)];
+    const m = await this.enviar(digitado, idCliente, { usuario: por, tipo, texto: legenda, arquivo: { nome: a.name, mime: a.type, tamanho: a.size, duracao: duracao || null, legenda: legenda || null } });
+    this.arquivos.guardar(m.id, bytes);
+    return m;
+  }
+  async arquivo(digitado: string, id: number, trecho?: string) {
+    const m = this.achar(this.telefoneDe(digitado), id);
+    const bytes = this.arquivos.ler(id);
+    if (!m?.arquivo || !bytes) return recusar('arquivo_nao_encontrado', 'Esse arquivo não está mais guardado.', 404);
+    const t = /^bytes=(\d+)-(\d*)$/.exec(trecho ?? '');
+    const de = Number(t?.[1] ?? 0);
+    const ate = Math.min(t?.[2] ? Number(t[2]) : Infinity, bytes.length - 1);
+    const parte = bytes.slice(de, ate + 1);
+    return new Response(parte, { status: t ? 206 : 200, headers: { 'content-type': m.arquivo.mime, 'content-length': String(parte.length), 'accept-ranges': 'bytes', ...(t && { 'content-range': `bytes ${de}-${ate}/${bytes.length}` }) } });
+  }
+  private async enviar(digitado: string, idCliente: string, conteudo: Pick<Guardada, 'usuario' | 'tipo' | 'texto' | 'arquivo'>) {
     const falas = this.historico();
     const telefone = this.telefoneDe(digitado);
     if (!this.nomes.has(telefone) && !falas.has(telefone)) return recusar('conversa_nao_encontrada', 'Nada registrado para esse telefone.', 404);
     const antes = this.enviadas.get(idCliente);
     if (antes) return antes.telefone === telefone ? this.mensagem(this.achar(telefone, antes.id)!) : recusar('id_cliente_em_uso', 'Essa mensagem já foi enviada em outra conversa.', 409);
     const primeira = !(falas.get(telefone) ?? []).some((m) => m.origem === 'painel');
-    const m = this.escrever(telefone, { autor: 'equipe', origem: 'painel', usuario: por, tipo: 'texto', texto: texto.trim(), situacao: 'enviando', motivo: null });
+    const m = this.escrever(telefone, { ...conteudo, autor: 'equipe', origem: 'painel', situacao: 'enviando', motivo: null });
     this.enviadas.set(idCliente, { telefone, id: m.id });
     await this.pausar(telefone);
     this.entregar(telefone, m.id);
@@ -345,6 +369,7 @@ export class DadosDeDemonstracao implements FonteDeDados {
       // Como na automação: a passada fica no Google Agenda sem o nome, e a agenda a mostra como um evento qualquer.
       if (c.status !== 'cancelada' && passou(c)) this.bloqueios.set(id, { id, medicos: [c.medico_id], medico_id: c.medico_id, titulo: `Consulta — ${nomeDoMedico(this.qualquer(c.medico_id))}`, inicio: c.inicio, fim: c.fim, dia_inteiro: false, da_clinica: false, removivel: false });
     }
+    for (const m of this.falas!.get(telefone) ?? []) this.arquivos.apagar(m.id);
     this.falas!.delete(telefone);
     this.pausas.delete(telefone);
     return { consultas_canceladas: ativas.length - passadas, consultas_anonimizadas: passadas, mensagens_apagadas: mensagens, cadastro_apagado: this.nomes.delete(telefone) };
