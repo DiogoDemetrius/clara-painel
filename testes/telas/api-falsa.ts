@@ -27,12 +27,19 @@ const abertas = new Set<import('node:http').ServerResponse>();
 const avisar = (evento: string, dados: unknown) => { for (const r of abertas) r.write(`event: ${evento}\ndata: ${JSON.stringify(dados)}\n\n`); };
 const guardados = new Map<number, { mime: string; bytes: Buffer }>();
 const envios = new Map<string, number>();
+// A médica que testa a própria área. A API manda de propósito uma consulta de um colega: o painel não pode mostrar.
+const DELA = '+5561900006666';
+const feitoPelaMedica: unknown[] = [];
+let presencaDela: string | null = null;
+const daMedica = (id: string, dia: string, de: string, ate: string, nome: string, medico = 'principal') => ({ google_event_id: id, inicio: `${dia}T${de}:00.000-03:00`, fim: `${dia}T${ate}:00.000-03:00`, status: 'agendada', medico_id: medico, medico_nome: 'x', paciente: { telefone: DELA, nome }, confirmada_em: null, lembrete_enviado_em: null, marcada_em: `${dia}T00:00:00.000-03:00`, presenca: id === 'dela' ? presencaDela : null });
+const arquivoDela = (nome: string, mime: string) => ({ arquivo: { nome, mime, tamanho: 3, duracao: null, legenda: null } });
 let desligado = false;
 let leituras = 0;
 createServer((req, res) => {
   const responder = (status: number, corpo: unknown) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(corpo));
   if (req.url === '/pronta') return responder(200, {});
   if (req.url === '/chegou-mensagem') { vivas.push(msg(vivas.length + 1, 'paciente', `Mensagem ${vivas.length + 1}`)); avisar('conversa', { telefone: VIVA }); return responder(200, {}); }
+  if (req.url === '/feito-pela-medica') return responder(200, feitoPelaMedica);
   if (req.url === '/pedidos-de-medico') return responder(200, pedidosDeMedico);
   if (req.headers.authorization !== `Bearer ${TOKEN}`) return responder(401, { message: 'Unauthorized' });
   if (!req.headers['x-gestao-usuario']) return responder(400, { message: 'falta usuario' });
@@ -61,6 +68,32 @@ createServer((req, res) => {
       if (!id) MEDICOS.push(m);
       responder(id ? 200 : 201, m);
     });
+  }
+  if (req.headers['x-gestao-usuario'] === 'medica@testes.example') {
+    const caminho = rota.pathname.replace('/gestao/v1', '');
+    if (req.method !== 'GET') {
+      let corpo = '';
+      return void req.on('data', (x) => (corpo += x)).on('end', () => {
+        const dados = JSON.parse(corpo || '{}');
+        feitoPelaMedica.push([req.method, caminho + rota.search, dados]);
+        if ('presenca' in dados) presencaDela = dados.presenca;
+        responder(200, caminho === '/bloqueios' ? { id: 'novo', medicos_afetados: ['principal'], consultas_no_periodo: 2 } : { ok: true });
+      });
+    }
+    if (caminho === '/agenda') {
+      const bloqueio = (id: string, titulo: string, mais = {}) => ({ id, medico_id: 'principal', titulo, inicio: `${data}T00:00:00.000-03:00`, fim: `${data}T23:59:00.000-03:00`, dia_inteiro: false, da_clinica: false, removivel: true, ...mais });
+      return responder(200, { de: data, ate: data, consultas: [daMedica('dela', data, '00:00', '23:59', 'Paciente Dela'), daMedica('alheia', data, '08:00', '09:00', 'Paciente Alheio', 'outro')], bloqueios: [bloqueio('meu', 'Curso'), bloqueio('geral', 'Feriado da clínica', { da_clinica: true })] });
+    }
+    if (caminho.endsWith('/arquivo')) return void res.writeHead(200, { 'content-type': 'application/pdf' }).end('pdf');
+    if (caminho.startsWith('/conversas/')) {
+      const dela = caminho.endsWith(DELA.slice(1));
+      return responder(200, {
+        telefone: `+${caminho.split('/')[2]}`, paciente: { nome: 'Paciente Dela', triagem_status: 'aprovada', triagem_resumo: 'Quer emagrecer com saúde.', consentimento_lgpd_em: null, cadastrado_em: '2027-01-04T09:00:00.000-03:00' },
+        pausada: false, pausada_ate: null, clara_respondendo: false,
+        mensagens: [msg(11, 'paciente', 'segredo contado à recepção'), msg(12, 'paciente', '', arquivoDela('exame.pdf', 'application/pdf')), msg(13, 'paciente', 'o que falou no áudio', arquivoDela('voz.ogg', 'audio/ogg')), msg(14, 'equipe', '', arquivoDela('recibo.pdf', 'application/pdf'))],
+        consultas: dela ? [{ ...daMedica('dela', '2027-01-04', '00:00', '23:59', 'x') }] : [],
+      });
+    }
   }
   if (rota.pathname === '/gestao/v1/agenda') return data === '2030-01-01' ? responder(500, { message: 'x' }) : responder(200, { de: data, ate: data, consultas: [], bloqueios: [] });
   if (rota.pathname === '/gestao/v1/horarios')

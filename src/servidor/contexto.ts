@@ -5,7 +5,7 @@ import { naClinica } from '@/dominio/agenda';
 import type { Clinica } from '@/dominio/clinica';
 import type { Usuario } from '@/dominio/equipe';
 import { ambiente } from './ambiente';
-import { abrirBanco } from './banco';
+import { abrirBanco, VERSAO_DO_BANCO } from './banco';
 import { type Aviso, Central } from './avisos';
 import { DadosDaApi } from './dados/api';
 import { agoraDaDemonstracao, DadosDeDemonstracao } from './dados/demo';
@@ -15,7 +15,7 @@ import { criarReferencias, type Referencias } from './referencia';
 import { Salas } from './salas';
 import { Usuarios } from './usuarios';
 
-type Guardado = { usuarios?: Usuarios; salas?: Salas; referencias?: Referencias; central?: Central; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
+type Guardado = { usuarios?: Usuarios; versao?: number; salas?: Salas; referencias?: Referencias; central?: Central; clinica?: { valor: Clinica; ate: number }; nome?: { valor: Promise<string>; ate: number } };
 // Um só por processo, mesmo com o Next carregando este módulo mais de uma vez.
 const global = globalThis as typeof globalThis & { __painel?: Guardado };
 const g = (global.__painel ??= {});
@@ -26,7 +26,9 @@ export const salas = () => (g.salas ??= new Salas());
 /** Na demonstração, a equipe também é de cada visitante e não toca no arquivo da clínica. */
 export async function usuarios(): Promise<Usuarios> {
   if (ambiente().MODO_DEMONSTRACAO) return salas().usuarios((await cookies()).get(COOKIE_DA_SALA)?.value) ?? new Usuarios(abrirBanco(':memory:'));
-  return (g.usuarios ??= new Usuarios(abrirBanco(ambiente().BANCO_ARQUIVO)));
+  // Em desenvolvimento, o código novo pode chegar com o banco antigo ainda aberto.
+  if (g.versao !== VERSAO_DO_BANCO) { g.usuarios = new Usuarios(abrirBanco(ambiente().BANCO_ARQUIVO)); g.versao = VERSAO_DO_BANCO; }
+  return g.usuarios!;
 }
 
 /**

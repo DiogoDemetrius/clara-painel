@@ -35,8 +35,8 @@ const decodificar = (t: string) => { try { return decodeURIComponent(t); } catch
 const medico = (id: string) => (/^[a-z][a-z0-9-]{0,40}$/.test(id) && !/\d{5}/.test(id) ? id : '');
 const NA_CONSULTA: Record<string, string> = { remarcar: 'Remarcou uma consulta', cancelar: 'Cancelou uma consulta', confirmar: 'Confirmou uma consulta', presenca: 'Registrou presença' };
 
-/** Traduz a rota sem nunca devolver telefone completo, termo de busca ou identificador. */
-export function descreverAcesso({ metodo, rota }: Pick<Acesso, 'metodo' | 'rota'>): Descricao {
+/** `deMedico`: o painel lê a conversa, mas mostra ao médico só o resumo e os arquivos. Traduz a rota sem nunca devolver telefone completo, termo de busca ou identificador. */
+export function descreverAcesso({ metodo, rota }: Pick<Acesso, 'metodo' | 'rota'>, deMedico = false): Descricao {
   const [caminho = '', query = ''] = rota.split('?');
   const q = new URLSearchParams(query);
   const [recurso = '', id = '', acao = '', , passo = ''] = caminho.replace(/^\/gestao\/v1\/?/, '').split('/').map(decodificar);
@@ -52,7 +52,7 @@ export function descreverAcesso({ metodo, rota }: Pick<Acesso, 'metodo' | 'rota'
     case 'POST consultas': return id ? r(NA_CONSULTA[acao] ?? 'Mudou uma consulta') : r('Marcou uma consulta');
     case 'POST bloqueios': return r('Bloqueou um horário');
     case 'DELETE bloqueios': return r('Removeu um bloqueio');
-    case 'GET conversas': return acao === 'mensagens' && id ? r('Abriu um arquivo da conversa', final(id)) : id ? r('Abriu uma conversa', final(id)) : q.get('busca') ? r('Buscou conversas', 'termo oculto') : r('Viu a lista de conversas', q.get('pausadas') === 'true' ? 'pausadas' : '');
+    case 'GET conversas': return acao === 'mensagens' && id ? r('Abriu um arquivo da conversa', final(id)) : id ? r(deMedico ? 'Viu o resumo de um paciente' : 'Abriu uma conversa', final(id)) : q.get('busca') ? r('Buscou conversas', 'termo oculto') : r('Viu a lista de conversas', q.get('pausadas') === 'true' ? 'pausadas' : '');
     case 'GET eventos': return r('Ligou a atualização ao vivo');
     case 'POST conversas': return r(acao === 'anexos' ? 'Enviou um arquivo a um paciente' : acao === 'mensagens' ? (passo === 'reenviar' ? 'Reenviou uma mensagem' : 'Escreveu para um paciente') : acao === 'pausar' ? 'Pausou a Clara' : acao === 'liberar' ? 'Liberou a Clara' : 'Mudou uma conversa', final(id));
     case 'GET privacidade': return r('Viu os pedidos LGPD');

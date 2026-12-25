@@ -19,12 +19,26 @@ export const sessaoAtual = cache(async () => {
   return u && ambiente().MODO_DEMONSTRACAO ? { ...u, sala: (await cookies()).get(COOKIE_DA_SALA)?.value } : u;
 });
 
-/** Toda página e toda ação do painel começa por aqui (ou por exigirAdmin). */
-export async function exigirSessao() {
+/** Qualquer pessoa da equipe, inclusive médico. Só para o que é comum a todos: quem usa precisa limitar o que o médico vê. */
+export async function exigirLogin() {
   const u = await sessaoAtual();
   if (!u) redirect('/entrar');
   if (u.trocarSenha) redirect('/trocar-senha');
   return u;
+}
+
+/** As telas da recepção. Toda página e toda ação do painel começa por aqui, por exigirAdmin ou por exigirMedico. */
+export async function exigirSessao() {
+  const u = await exigirLogin();
+  if (u.perfil === 'medico') redirect('/meu-dia');
+  return u;
+}
+
+/** Quem atende: vê só a própria agenda e os próprios pacientes. */
+export async function exigirMedico() {
+  const u = await exigirLogin();
+  if (!u.medicoId) redirect('/');
+  return { ...u, medicoId: u.medicoId };
 }
 
 export async function exigirAdmin() {

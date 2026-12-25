@@ -9,8 +9,8 @@ type Sala = { usuarios: Usuarios; demo?: DadosDeDemonstracao; versao?: string };
 function equipe() {
   const db = abrirBanco(':memory:');
   // Senha que nunca confere: na demonstração só se entra pelos botões.
-  const inserir = db.prepare("INSERT INTO usuarios (nome, email, senha_hash, perfil, trocar_senha, criado_em) VALUES (?,?,'nenhuma',?,0,?)");
-  for (const p of EQUIPE_DEMO) inserir.run(p.nome, p.email, p.perfil, Date.now());
+  const inserir = db.prepare("INSERT INTO usuarios (nome, email, senha_hash, perfil, medico_id, trocar_senha, criado_em) VALUES (?,?,'nenhuma',?,?,0,?)");
+  for (const p of EQUIPE_DEMO) inserir.run(p.nome, p.email, p.perfil, p.medicoId ?? null, Date.now());
   return new Usuarios(db);
 }
 

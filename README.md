@@ -64,6 +64,18 @@ docker compose exec painel node scripts/usuario.ts "Ana Souza" ana@clinica.com
 
 Depois de entrar, cadastre os médicos em **Médicos** (só administradores): nome, especialidade, o que atende, horários, duração, valores e agenda do Google. Vale na hora para a agenda e para a Clara. O horário e os valores padrão da clínica continuam na configuração da automação.
 
+### Quem entra e o que vê
+
+Crie os acessos em **Equipe**:
+
+| Perfil | O que vê |
+|---|---|
+| Recepção | agenda, conversas e pedidos LGPD |
+| Médico | só a própria agenda, com o resumo da triagem e os arquivos dos próprios pacientes. Não vê a conversa nem o telefone |
+| Administrador | tudo da recepção, mais médicos, equipe, alertas e auditoria |
+
+O acesso de médico é ligado a um dos médicos cadastrados. Um administrador que também atende escolhe quem é em Equipe, no menu do próprio nome, e ganha as telas do médico.
+
 ### Atualizar e copiar o banco
 
 ```bash

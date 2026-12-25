@@ -11,7 +11,7 @@ const MIN = 60_000;
 const ate = (fim: number, pares: Par[]): Fala[] => pares.map(([paciente, clara], i) => ({ em: fim - (pares.length - 1 - i) * 2 * MIN, paciente, clara }));
 
 const MOTIVOS: Record<string, [fala: string, resumo: string][]> = {
-  dermatologia: [['Tô com umas manchas no rosto que apareceram no verão', 'Manchas no rosto desde o verão. Primeira consulta.'], ['É pra ver uma acne que não melhora', 'Acne persistente. Quer avaliação.']],
+  dermatologia: [['Tô com umas manchas no rosto que apareceram no verão', 'Manchas no rosto desde o verão. Primeira consulta.'], ['É pra ver uma acne que não melhora', 'Acne persistente. Quer avaliação.'], ['Apareceu uma alergia no meu pescoço', 'Alergia no pescoço há três meses. Sem tratamento até agora.'], ['Tenho uma pinta nas costas que mudou de cor', 'Pinta nas costas que mudou de cor. Quer uma revisão.'], ['Tô com uma coceira no braço que vai e volta', 'Coceira no braço, vai e volta há duas semanas.']],
   cardiologia: [['Meu clínico pediu uma avaliação do coração antes de uma cirurgia', 'Avaliação cardiológica antes de cirurgia, a pedido do clínico.'], ['Quero fazer um check-up, minha pressão anda alta', 'Check-up. Relata pressão alta.']],
   pediatria: [['É a consulta de rotina da minha filha, ela tem 4 anos', 'Consulta de rotina, criança de 4 anos.'], ['Meu filho tá com tosse faz uns dias', 'Criança com tosse há alguns dias.']],
   ortopedia: [['Dor no joelho quando subo escada', 'Dor no joelho ao subir escadas.'], ['Machuquei o ombro na academia, já faz um mês', 'Dor no ombro há um mês, após treino.']],

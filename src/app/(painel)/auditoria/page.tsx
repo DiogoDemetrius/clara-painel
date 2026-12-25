@@ -27,6 +27,7 @@ export default async function PaginaDaAuditoria({ searchParams }: { searchParams
   if (!lido.itens)
     return <div className="px-4 pb-10 md:px-6"><Cabecalho titulo="Auditoria" /><EstadoVazio icone={Unplug} titulo="Não deu para abrir a auditoria" acao={<TentarDeNovo />}>{lido.falha}</EstadoVazio></div>;
   const nomes = new Map(pessoas.map((x) => [x.usuario, x.nome]));
+  const medicos = new Set(equipe.filter((x) => x.perfil === 'medico').map((x) => x.email));
   return (
     <Auditoria
       hoje={naClinica(agora(), c.fuso).data}
@@ -34,7 +35,7 @@ export default async function PaginaDaAuditoria({ searchParams }: { searchParams
       temMais={lido.itens.length >= LIMITE}
       pessoas={pessoas.map(({ valor, nome }) => ({ valor, nome }))}
       // A rota tem telefone completo e termo de busca: só a descrição mascarada vai para o navegador.
-      itens={lido.itens.map(({ rota, metodo, usuario, id, status, criado_em }) => ({ id, status, criado_em, pessoa: nomes.get(usuario) ?? usuario, ...descreverAcesso({ rota, metodo }) }))}
+      itens={lido.itens.map(({ rota, metodo, usuario, id, status, criado_em }) => ({ id, status, criado_em, pessoa: nomes.get(usuario) ?? usuario, ...descreverAcesso({ rota, metodo }, medicos.has(usuario)) }))}
     />
   );
 }

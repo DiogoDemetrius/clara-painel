@@ -21,7 +21,33 @@ const MIGRACOES = [
    ) STRICT;
    CREATE TABLE tentativas (chave TEXT NOT NULL, em INTEGER NOT NULL) STRICT;
    CREATE INDEX tentativas_chave ON tentativas (chave, em);`,
+  // Perfil de médico, ligado ao cadastro em Médicos. O SQLite não troca um CHECK: as tabelas são refeitas, com as sessões abertas.
+  `CREATE TABLE usuarios_novo (
+     id INTEGER PRIMARY KEY,
+     nome TEXT NOT NULL,
+     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     senha_hash TEXT NOT NULL,
+     perfil TEXT NOT NULL CHECK (perfil IN ('recepcao', 'admin', 'medico')),
+     ativo INTEGER NOT NULL DEFAULT 1,
+     trocar_senha INTEGER NOT NULL DEFAULT 1,
+     criado_em INTEGER NOT NULL,
+     medico_id TEXT,
+     CHECK (perfil <> 'medico' OR medico_id IS NOT NULL)
+   ) STRICT;
+   CREATE TABLE sessoes_novo (
+     token_hash TEXT PRIMARY KEY,
+     usuario_id INTEGER NOT NULL REFERENCES usuarios_novo(id) ON DELETE CASCADE,
+     expira_em INTEGER NOT NULL
+   ) STRICT;
+   INSERT INTO usuarios_novo (id, nome, email, senha_hash, perfil, ativo, trocar_senha, criado_em)
+     SELECT id, nome, email, senha_hash, perfil, ativo, trocar_senha, criado_em FROM usuarios;
+   INSERT INTO sessoes_novo SELECT token_hash, usuario_id, expira_em FROM sessoes;
+   DROP TABLE sessoes;
+   DROP TABLE usuarios;
+   ALTER TABLE usuarios_novo RENAME TO usuarios;
+   ALTER TABLE sessoes_novo RENAME TO sessoes;`,
 ];
+export const VERSAO_DO_BANCO = MIGRACOES.length;
 
 export type Banco = DatabaseSync;
 

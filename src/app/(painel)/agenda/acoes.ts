@@ -1,16 +1,15 @@
 'use server';
 
 import { z } from 'zod';
-import { dataValida, type HorariosLivres, instanteNaClinica } from '@/dominio/agenda';
+import { dataValida, type HorariosLivres } from '@/dominio/agenda';
 import { normalizarTelefone } from '@/dominio/telefone';
 import { comSessao } from '@/servidor/acao';
-import { clinica } from '@/servidor/contexto';
+import { bloquear, type EntradaDeBloqueio } from '@/servidor/bloqueio';
 import { ErroDaApi } from '@/servidor/dados/erros';
 
 const id = z.string().min(1).max(1100);
 const instante = z.string().min(16).max(40);
 const data = z.string().refine(dataValida);
-const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const presenca = z.enum(['compareceu', 'faltou']).nullable();
 
 /** Horários livres de um médico em até uma semana de datas. */
@@ -53,17 +52,8 @@ export async function registrarPresenca(consultaId: string, valor: 'compareceu' 
   return comSessao(true, async (d) => { await d.registrarPresenca(id.parse(consultaId), presenca.parse(valor)); return {}; });
 }
 
-export type EntradaDeBloqueio = { titulo: string; medicoId: string | null; diaInteiro: boolean; de: string; ate: string; horaDe: string; horaAte: string };
-export async function criarBloqueio(entrada: EntradaDeBloqueio) {
-  return comSessao(true, async (d, u) => {
-    const e = z.object({ titulo: z.string().trim().min(1).max(120), medicoId: id.nullable(), diaInteiro: z.boolean(), de: data, ate: data, horaDe: hora, horaAte: hora }).parse(entrada);
-    const { fuso } = await clinica(u);
-    const inicio = e.diaInteiro ? e.de : instanteNaClinica(e.de, e.horaDe, fuso);
-    const fim = e.diaInteiro ? e.ate : instanteNaClinica(e.ate, e.horaAte, fuso);
-    if (e.diaInteiro ? fim < inicio : Date.parse(fim) <= Date.parse(inicio)) throw new ErroDaApi('parametros_invalidos', 'O fim precisa ser depois do início.', 400);
-    const r = await d.bloquear({ titulo: e.titulo, medico_id: e.medicoId, dia_inteiro: e.diaInteiro, inicio, fim });
-    return { consultas: r.consultas_no_periodo };
-  });
+export async function criarBloqueio(entrada: EntradaDeBloqueio & { medicoId: string | null }) {
+  return comSessao(true, (d, u) => bloquear(d, u, entrada, id.nullable().parse(entrada.medicoId)));
 }
 export async function removerBloqueio(bloqueioId: string, medicoId: string | null) {
   return comSessao(true, async (d) => { await d.desbloquear(id.parse(bloqueioId), id.nullable().parse(medicoId)); return {}; });

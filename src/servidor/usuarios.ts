@@ -9,18 +9,24 @@ const JANELA = 15 * MIN;
 /** Por conta e endereço, por conta (vários endereços) e por endereço (várias contas). */
 const LIMITES = { par: 5, conta: 20, ip: 30 };
 
-type Linha = { id: number; nome: string; email: string; perfil: Perfil; ativo: number; trocar_senha: number; senha_hash: string };
+type Linha = { id: number; nome: string; email: string; perfil: Perfil; ativo: number; medico_id: string | null; trocar_senha: number; senha_hash: string };
 const usuario = (l: Linha): Usuario => ({
   id: l.id,
   nome: l.nome,
   email: l.email,
   perfil: l.perfil,
   ativo: !!l.ativo,
+  medicoId: l.medico_id,
   trocarSenha: !!l.trocar_senha,
 });
 const resumo = (v: string) => createHash('sha256').update(v).digest('hex');
 
 export class ErroDeUso extends Error {}
+/** A recepção não atende; o médico precisa dizer quem é. */
+function medicoDo(perfil: Perfil, medicoId: string | null | undefined) {
+  if (perfil === 'medico' && !medicoId) throw new ErroDeUso('Escolha quem é na lista de médicos.');
+  return perfil === 'recepcao' ? null : medicoId || null;
+}
 export type Entrada = { ok: true; token: string; usuario: Usuario } | { ok: false; motivo: 'invalido' | 'bloqueado' };
 
 let hashFalso: Promise<string> | undefined;
@@ -37,7 +43,7 @@ export class Usuarios {
   private linha(sql: string, ...p: (string | number)[]) {
     return this.db.prepare(sql).get(...p) as Linha | undefined;
   }
-  private rodar(sql: string, ...p: (string | number)[]) {
+  private rodar(sql: string, ...p: (string | number | null)[]) {
     return Number(this.db.prepare(sql).run(...p).changes);
   }
 
@@ -45,18 +51,19 @@ export class Usuarios {
     return (this.db.prepare('SELECT * FROM usuarios ORDER BY ativo DESC, nome COLLATE NOCASE').all() as Linha[]).map(usuario);
   }
 
-  async criar(d: { nome: string; email: string; perfil: Perfil; senha?: string; trocarSenha?: boolean }) {
+  async criar(d: { nome: string; email: string; perfil: Perfil; medicoId?: string | null; senha?: string; trocarSenha?: boolean }) {
     const nome = d.nome.trim();
     const email = d.email.trim().toLowerCase();
     if (!nome || nome.length > 80) throw new ErroDeUso('Informe o nome, com até 80 caracteres.');
     if (!emailValido(email)) throw new ErroDeUso('Confira o e-mail.');
     if (this.linha('SELECT * FROM usuarios WHERE email = ?', email)) throw new ErroDeUso('Já existe alguém com esse e-mail.');
+    const medicoId = medicoDo(d.perfil, d.medicoId);
     const senha = d.senha ?? senhaProvisoria();
     const hash = await gerarHash(senha);
     try {
       this.rodar(
-        'INSERT INTO usuarios (nome, email, senha_hash, perfil, trocar_senha, criado_em) VALUES (?,?,?,?,?,?)',
-        nome, email, hash, d.perfil, (d.trocarSenha ?? true) ? 1 : 0, this.agora(),
+        'INSERT INTO usuarios (nome, email, senha_hash, perfil, medico_id, trocar_senha, criado_em) VALUES (?,?,?,?,?,?,?)',
+        nome, email, hash, d.perfil, medicoId, (d.trocarSenha ?? true) ? 1 : 0, this.agora(),
       );
     } catch (e) {
       if (/UNIQUE/.test((e as Error).message)) throw new ErroDeUso('Já existe alguém com esse e-mail.');
@@ -139,8 +146,9 @@ export class Usuarios {
     return senha;
   }
 
-  definirPerfil(id: number, perfil: Perfil) {
-    this.mudar(() => this.rodar('UPDATE usuarios SET perfil = ? WHERE id = ?', perfil, id));
+  definirPerfil(id: number, perfil: Perfil, medicoId?: string | null) {
+    const m = medicoDo(perfil, medicoId);
+    this.mudar(() => this.rodar('UPDATE usuarios SET perfil = ?, medico_id = ? WHERE id = ?', perfil, m, id));
   }
 
   definirAtivo(id: number, ativo: boolean) {

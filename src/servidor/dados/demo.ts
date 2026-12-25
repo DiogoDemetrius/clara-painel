@@ -10,8 +10,10 @@ import { AO_VIVO, DESCONHECIDOS, DA_EQUIPE, type Fala, falasComPessoa, falasDaMa
 import type { Acesso, Alerta, FiltroDaAuditoria } from '@/dominio/registros';
 import { acessosIniciais, alertasIniciais } from './demo-registros';
 import { ErroDaApi } from './erros';
+import { exameDeExemplo, EXAMES } from './demo-exames';
 import { Gaveta } from './gaveta';
 import { familia } from '@/dominio/anexos';
+import type { Perfil } from '@/dominio/equipe';
 import type { FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio, NovoAnexo } from './fonte';
 
 // Tudo aqui é inventado: nenhuma clínica, médico ou paciente real.
@@ -269,12 +271,13 @@ export class DadosDeDemonstracao implements FonteDeDados {
     const mensagens = todas.filter((m) => !f.antes_de || m.id < f.antes_de).slice(-(f.limite ?? 100)).map((m) => this.mensagem(m));
     if (!nome && !todas.length && !this.pausas.has(telefone)) return recusar('conversa_nao_encontrada', 'Nada registrado para esse telefone.', 404);
     const { consultas, proxima } = this.doPaciente(telefone);
+    const daTriagem = proxima ?? consultas[0];
     const i = PACIENTES.findIndex((p) => p.telefone === telefone);
     const desde = this.iso(todas[0]?.em ?? this.agora());
     return {
       telefone,
       paciente: nome ? {
-        nome, triagem_status: 'aprovada', triagem_resumo: i >= 0 && proxima ? motivoDe(proxima.medico_id, i)[1] : null,
+        nome, triagem_status: 'aprovada', triagem_resumo: i >= 0 && daTriagem ? motivoDe(daTriagem.medico_id, i)[1] : null,
         consentimento_lgpd_em: i >= 0 && proxima ? desde : null, cadastrado_em: desde,
       } : null,
       ...this.pausa(telefone),
@@ -295,7 +298,7 @@ export class DadosDeDemonstracao implements FonteDeDados {
   }
   async arquivo(digitado: string, id: number, trecho?: string) {
     const m = this.achar(this.telefoneDe(digitado), id);
-    const bytes = this.arquivos.ler(id);
+    const bytes = this.arquivos.ler(id) ?? exameDeExemplo(m?.arquivo?.nome);
     if (!m?.arquivo || !bytes) return recusar('arquivo_nao_encontrado', 'Esse arquivo não está mais guardado.', 404);
     const t = /^bytes=(\d+)-(\d*)$/.exec(trecho ?? '');
     const de = Number(t?.[1] ?? 0);
@@ -453,11 +456,24 @@ export class DadosDeDemonstracao implements FonteDeDados {
     });
     for (const d of DESCONHECIDOS) falas.set(d.telefone, falasDoDesconhecido(d, CLINICA.nome, agora));
     const prontas = new Map<string, Guardada[]>();
-    for (const [telefone, f] of falas) prontas.set(telefone, f.flatMap(mensagensDaFala).map((m) => ({ ...m, id: ++this.ultimoId })));
+    for (const [telefone, f] of falas) prontas.set(telefone, [...f.flatMap(mensagensDaFala), ...this.exames(telefone)].sort((a, b) => a.em - b.em).map((m) => ({ ...m, id: ++this.ultimoId })));
     // Uma das conversas pausadas já foi respondida pelo celular da clínica.
     const [i, min] = COM_A_EQUIPE[0];
     prontas.get(PACIENTES[i]!.telefone)?.push({ id: ++this.ultimoId, autor: 'equipe', origem: 'celular', usuario: null, tipo: 'texto', texto: DA_EQUIPE, situacao: 'lida', motivo: null, em: agora - (min - 6) * 60_000 });
     return (this.falas = prontas);
+  }
+
+  /** Fotos e exame que o paciente da dermatologia manda depois de marcar. */
+  private exames(telefone: string): Omit<Guardada, 'id'>[] {
+    const { proxima } = this.doPaciente(telefone);
+    if (proxima?.medico_id !== 'dermatologia') return [];
+    const i = PACIENTES.findIndex((p) => p.telefone === telefone);
+    const em = Date.parse(proxima.marcada_em);
+    const lista = i % 2 ? EXAMES.slice(0, 2) : EXAMES;
+    return [
+      ...lista.map(({ nome, mime, tipo, tamanho }, n) => ({ ...DO_PACIENTE, tipo, texto: '', arquivo: { nome, mime, tamanho: tamanho(), duracao: null, legenda: null }, em: em + (n + 2) * 60_000 })),
+      { autor: 'clara', origem: 'automatico', usuario: null, tipo: 'texto', texto: 'Obrigada por enviar! Vai ajudar bastante na consulta.', situacao: 'lida', motivo: null, em: em + 6 * 60_000 },
+    ];
   }
 
   // ---- Regras, iguais às da automação ----
@@ -589,8 +605,9 @@ const comPadrao = ({ id, nome, especialidade, duracao_minutos, intervalo_minutos
 const cruza = (a: { inicio: string; fim: string }, b: { inicio: string; fim: string }) => Date.parse(a.inicio) < Date.parse(b.fim) && Date.parse(a.fim) > Date.parse(b.inicio);
 const semAcento = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
-export const EQUIPE_DEMO = [
+export const EQUIPE_DEMO: { nome: string; email: string; perfil: Perfil; medicoId?: string }[] = [
   { nome: 'Renata Lima', email: 'renata@clinica-aurora.example', perfil: 'recepcao' },
   { nome: 'Marcelo Tavares', email: 'marcelo@clinica-aurora.example', perfil: 'admin' },
   { nome: 'Júlia Andrade', email: 'julia@clinica-aurora.example', perfil: 'recepcao' },
-] as const;
+  { nome: 'Helena Prado', email: 'helena@clinica-aurora.example', perfil: 'medico', medicoId: 'dermatologia' },
+];

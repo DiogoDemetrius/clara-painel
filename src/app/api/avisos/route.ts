@@ -1,5 +1,5 @@
 import { ouvir } from '@/servidor/contexto';
-import { exigirSessao } from '@/servidor/sessao';
+import { exigirLogin } from '@/servidor/sessao';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,7 @@ function ligacoes() {
 
 /** Avisa o navegador que algo mudou, para ele reler a tela. Nenhum dado de paciente sai daqui, nem o telefone. */
 export async function GET() {
-  const u = await exigirSessao();
+  const u = await exigirLogin();
   const abertas = ligacoes();
   let encerrar = () => {};
   const corpo = new ReadableStream<Uint8Array>({
@@ -26,7 +26,7 @@ export async function GET() {
       const texto = new TextEncoder();
       const mandar = (t: string) => { try { c.enqueue(texto.encode(t)); } catch { encerrar(); } };
       mandar('retry: 2000\n\n');
-      const parar = ouvir(u, (a) => mandar(`data: ${JSON.stringify(a.tipo === 'agenda' ? { tipo: a.tipo, de: a.de, ate: a.ate } : { tipo: a.tipo })}\n\n`));
+      const parar = ouvir(u, (a) => (u.perfil !== 'medico' || a.tipo === 'agenda' || a.tipo === 'tudo') && mandar(`data: ${JSON.stringify(a.tipo === 'agenda' ? { tipo: a.tipo, de: a.de, ate: a.ate } : { tipo: a.tipo })}\n\n`));
       const ping = setInterval(() => mandar(': ping\n\n'), PING);
       const fechar = () => { encerrar(); try { c.close(); } catch { /* o navegador já saiu */ } };
       const prazo = setTimeout(fechar, VALIDADE);

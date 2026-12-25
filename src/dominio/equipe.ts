@@ -1,6 +1,6 @@
-export const PERFIS = { recepcao: 'Recepção', admin: 'Administrador' } as const;
+export const PERFIS = { recepcao: 'Recepção', admin: 'Administrador', medico: 'Médico' } as const;
 export type Perfil = keyof typeof PERFIS;
-export type Usuario = { id: number; nome: string; email: string; perfil: Perfil; ativo: boolean; trocarSenha: boolean; /** Só na demonstração: a cópia da clínica deste visitante. */ sala?: string };
+export type Usuario = { id: number; nome: string; email: string; perfil: Perfil; ativo: boolean; /** Quem é na lista de médicos da clínica. Um administrador também pode atender. */ medicoId: string | null; trocarSenha: boolean; /** Só na demonstração: a cópia da clínica deste visitante. */ sala?: string };
 
 export const SENHA_MINIMA = 10;
 export const SENHA_MAXIMA = 128;

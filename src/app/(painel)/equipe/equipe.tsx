@@ -1,21 +1,43 @@
 'use client';
 
-import { Copy, Ellipsis, KeyRound, Plus, ShieldCheck, UserRound, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { Copy, Ellipsis, KeyRound, Plus, Stethoscope, UserRound, UserRoundCheck, UserRoundX } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '@/componentes/cn';
 import { Avatar, Cabecalho, Etiqueta, Recado } from '@/componentes/ui/basicos';
 import { Botao } from '@/componentes/ui/botao';
-import { Campo, Opcoes } from '@/componentes/ui/campo';
+import { Campo, Opcoes, Selecao } from '@/componentes/ui/campo';
 import { Dialogo } from '@/componentes/ui/dialogo';
 import { Menu, MenuConteudo, MenuGatilho, MenuItem, MenuLinha } from '@/componentes/ui/menu';
 import { useAcao } from '@/componentes/usar-acao';
-import { PERFIS, type Usuario } from '@/dominio/equipe';
+import { type Perfil, PERFIS, type Usuario } from '@/dominio/equipe';
 import { convidar, gerarNovaSenha, mudarAcesso, mudarPerfil } from './acoes';
 
-type Janela = { tipo: 'nova' } | { tipo: 'senha'; nome: string; senha: string } | { tipo: 'confirmar'; pessoa: Usuario; acao: 'senha' | 'desativar' } | null;
+type Janela = { tipo: 'nova' } | { tipo: 'perfil'; pessoa: Usuario } | { tipo: 'senha'; nome: string; senha: string } | { tipo: 'confirmar'; pessoa: Usuario; acao: 'senha' | 'desativar' } | null;
 
-export function Equipe({ pessoas, meuId }: { pessoas: Usuario[]; meuId: number }) {
+type MedicoDaLista = { id: string; nome: string };
+
+function CamposDoAcesso({ medicos, inicial = { perfil: 'recepcao', medicoId: null }, soAdmin }: { medicos: MedicoDaLista[]; inicial?: Pick<Usuario, 'perfil' | 'medicoId'>; /** No próprio acesso, o perfil não muda. */ soAdmin?: boolean }) {
+  const [perfil, setPerfil] = useState<string>(inicial.perfil);
+  const perfis: { valor: Perfil; texto: string; nota: string }[] = [
+    { valor: 'recepcao', texto: PERFIS.recepcao, nota: 'Agenda, conversas e pedidos LGPD.' },
+    { valor: 'medico', texto: PERFIS.medico, nota: 'Só a própria agenda, com o resumo e os arquivos dos próprios pacientes.' },
+    { valor: 'admin', texto: PERFIS.admin, nota: 'Tudo da recepção, mais médicos, equipe, alertas e auditoria.' },
+  ];
+  return (
+    <>
+      {soAdmin ? <input type="hidden" name="perfil" value="admin" /> : <Opcoes rotulo="Perfil" name="perfil" inicial={inicial.perfil} aoMudar={setPerfil} opcoes={perfis} />}
+      {perfil !== 'recepcao' && (
+        <Selecao key={perfil} rotulo={perfil === 'medico' ? 'Quem é na lista de médicos' : 'Também atende pacientes?'} name="medico" defaultValue={inicial.medicoId ?? ''} required={perfil === 'medico'}>
+          <option value="" disabled={perfil === 'medico'}>{perfil === 'medico' ? 'Escolha' : 'Não atende'}</option>
+          {medicos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+        </Selecao>
+      )}
+    </>
+  );
+}
+
+export function Equipe({ pessoas, medicos, meuId }: { pessoas: Usuario[]; medicos: MedicoDaLista[]; meuId: number }) {
   const [janela, setJanela] = useState<Janela>(null);
   const [erro, setErro] = useState<string>();
   const { ocupado, executar } = useAcao();
@@ -29,6 +51,13 @@ export function Equipe({ pessoas, meuId }: { pessoas: Usuario[]; meuId: number }
     const f = new FormData(e.currentTarget);
     setErro(undefined);
     executar(() => convidar(f), (r) => setJanela({ tipo: 'senha', nome: r.nome, senha: r.senha }), mostrarErro);
+  }
+
+  function salvarPerfil(e: FormEvent<HTMLFormElement>, p: Usuario) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setErro(undefined);
+    executar(() => mudarPerfil(p.id, f), avisar(p.id === meuId ? 'Seu acesso foi atualizado.' : `Acesso de ${p.nome} atualizado.`), mostrarErro);
   }
 
   return (
@@ -46,29 +75,26 @@ export function Equipe({ pessoas, meuId }: { pessoas: Usuario[]; meuId: number }
             </div>
             <div className="flex flex-wrap justify-end gap-1.5">
               {!p.ativo ? <Etiqueta>Sem acesso</Etiqueta> : p.trocarSenha && <Etiqueta tom="alerta" className="max-md:hidden">Primeiro acesso pendente</Etiqueta>}
+              {p.perfil === 'admin' && p.medicoId && <Etiqueta className="max-md:hidden">{PERFIS.medico}</Etiqueta>}
               <Etiqueta tom={p.perfil === 'admin' && p.ativo ? 'acao' : 'neutro'}>{PERFIS[p.perfil]}</Etiqueta>
             </div>
-            {p.id === meuId ? <span className="size-9 max-md:hidden" /> : (
-              <Menu>
-                <MenuGatilho asChild><Botao tipo="discreto" tamanho="icone" aria-label={`Opções de ${p.nome}`}><Ellipsis aria-hidden /></Botao></MenuGatilho>
-                <MenuConteudo align="end">
-                  {p.ativo ? (
-                    <>
-                      {p.perfil === 'admin' ? (
-                        <MenuItem onSelect={() => executar(() => mudarPerfil(p.id, 'recepcao'), avisar(`${p.nome} agora é da recepção.`))}><UserRound aria-hidden />Mudar para recepção</MenuItem>
-                      ) : (
-                        <MenuItem onSelect={() => executar(() => mudarPerfil(p.id, 'admin'), avisar(`${p.nome} agora administra o painel.`))}><ShieldCheck aria-hidden />Tornar administrador</MenuItem>
-                      )}
-                      <MenuItem onSelect={() => abrir({ tipo: 'confirmar', pessoa: p, acao: 'senha' })}><KeyRound aria-hidden />Gerar nova senha</MenuItem>
-                      <MenuLinha />
-                      <MenuItem perigo onSelect={() => abrir({ tipo: 'confirmar', pessoa: p, acao: 'desativar' })}><UserRoundX aria-hidden />Tirar acesso</MenuItem>
-                    </>
-                  ) : (
-                    <MenuItem onSelect={() => executar(() => mudarAcesso(p.id, true), avisar(`${p.nome} pode entrar de novo.`))}><UserRoundCheck aria-hidden />Devolver acesso</MenuItem>
-                  )}
-                </MenuConteudo>
-              </Menu>
-            )}
+            <Menu>
+              <MenuGatilho asChild><Botao tipo="discreto" tamanho="icone" aria-label={`Opções de ${p.nome}`}><Ellipsis aria-hidden /></Botao></MenuGatilho>
+              <MenuConteudo align="end">
+                {p.id === meuId ? (
+                  <MenuItem onSelect={() => abrir({ tipo: 'perfil', pessoa: p })}><Stethoscope aria-hidden />Também atendo pacientes</MenuItem>
+                ) : p.ativo ? (
+                  <>
+                    <MenuItem onSelect={() => abrir({ tipo: 'perfil', pessoa: p })}><UserRound aria-hidden />Mudar perfil</MenuItem>
+                    <MenuItem onSelect={() => abrir({ tipo: 'confirmar', pessoa: p, acao: 'senha' })}><KeyRound aria-hidden />Gerar nova senha</MenuItem>
+                    <MenuLinha />
+                    <MenuItem perigo onSelect={() => abrir({ tipo: 'confirmar', pessoa: p, acao: 'desativar' })}><UserRoundX aria-hidden />Tirar acesso</MenuItem>
+                  </>
+                ) : (
+                  <MenuItem onSelect={() => executar(() => mudarAcesso(p.id, true), avisar(`${p.nome} pode entrar de novo.`))}><UserRoundCheck aria-hidden />Devolver acesso</MenuItem>
+                )}
+              </MenuConteudo>
+            </Menu>
           </li>
         ))}
       </ul>
@@ -77,18 +103,20 @@ export function Equipe({ pessoas, meuId }: { pessoas: Usuario[]; meuId: number }
         <form onSubmit={criar} className="grid gap-4">
           <Campo rotulo="Nome" name="nome" autoComplete="off" maxLength={80} required />
           <Campo rotulo="E-mail" name="email" type="email" autoComplete="off" required />
-          <Opcoes
-            rotulo="Perfil"
-            name="perfil"
-            inicial="recepcao"
-            opcoes={[
-              { valor: 'recepcao', texto: PERFIS.recepcao, nota: 'Agenda, conversas e pedidos LGPD.' },
-              { valor: 'admin', texto: PERFIS.admin, nota: 'Tudo isso, mais médicos, equipe, alertas e auditoria.' },
-            ]}
-          />
+          <CamposDoAcesso medicos={medicos} />
           {erro && <Recado>{erro}</Recado>}
           <Botao type="submit" tipo="principal" tamanho="grande" ocupado={ocupado}>Criar acesso</Botao>
         </form>
+      </Dialogo>
+
+      <Dialogo aberto={janela?.tipo === 'perfil'} aoMudar={(a) => !a && setJanela(null)} titulo={janela?.tipo === 'perfil' && janela.pessoa.id === meuId ? 'Meus atendimentos' : 'Mudar perfil'} descricao={janela?.tipo === 'perfil' && (janela.pessoa.id === meuId ? 'Quem atende ganha também as telas Meu dia, Minha semana e Bloquear agenda.' : `Vale na hora para ${janela.pessoa.nome}.`)}>
+        {janela?.tipo === 'perfil' && (
+          <form onSubmit={(e) => salvarPerfil(e, janela.pessoa)} className="grid gap-4">
+            <CamposDoAcesso medicos={medicos} inicial={janela.pessoa} soAdmin={janela.pessoa.id === meuId} />
+            {erro && <Recado>{erro}</Recado>}
+            <Botao type="submit" tipo="principal" tamanho="grande" ocupado={ocupado}>Salvar</Botao>
+          </form>
+        )}
       </Dialogo>
 
       <Dialogo

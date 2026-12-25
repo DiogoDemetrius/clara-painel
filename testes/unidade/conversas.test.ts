@@ -143,7 +143,7 @@ describe('pedidos LGPD', () => {
     const { telefone } = (await d.conversas({ busca: 'vilela' })).itens[0]!;
     const antes = await d.conversa(telefone);
     const futuras = antes.consultas.filter((c) => Date.parse(c.inicio) > agora).length;
-    expect(await d.excluirPaciente(telefone.slice(1))).toEqual({ consultas_canceladas: futuras, consultas_anonimizadas: antes.consultas.length - futuras, mensagens_apagadas: antes.mensagens.length, arquivos_apagados: 0, cadastro_apagado: true });
+    expect(await d.excluirPaciente(telefone.slice(1))).toEqual({ consultas_canceladas: futuras, consultas_anonimizadas: antes.consultas.length - futuras, mensagens_apagadas: antes.mensagens.length, arquivos_apagados: antes.mensagens.filter((m) => m.arquivo).length, cadastro_apagado: true });
     await expect(d.conversa(telefone)).rejects.toMatchObject({ codigo: 'conversa_nao_encontrada' });
     expect((await d.conversas({ busca: 'vilela' })).itens).toEqual([]);
     const { consultas } = await d.agenda('2027-01-04', '2027-02-12');

@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { abrirBanco, type Banco } from '@/servidor/banco';
 import { conferirSenha, gerarHash, senhaProvisoria } from '@/servidor/senha';
@@ -88,6 +92,45 @@ describe('equipe', () => {
     const t2 = u.abrirSessao(b.id);
     u.definirAtivo(b.id, false);
     expect(u.daSessao(t2)).toBeUndefined();
+  });
+  it('médico precisa dizer quem é; a recepção não atende', async () => {
+    const { usuario: a } = await ana();
+    await expect(u.criar({ nome: 'Eva', email: 'eva@clinica.com', perfil: 'medico' })).rejects.toThrow('lista de médicos');
+    const { usuario: e } = await u.criar({ nome: 'Eva', email: 'eva@clinica.com', perfil: 'medico', medicoId: 'dra-eva' });
+    expect(e).toMatchObject({ perfil: 'medico', medicoId: 'dra-eva' });
+    const t = u.abrirSessao(e.id);
+    expect(() => u.definirPerfil(e.id, 'medico', '')).toThrow('lista de médicos');
+    u.definirPerfil(e.id, 'recepcao', 'dra-eva');
+    expect(u.daSessao(t)).toMatchObject({ perfil: 'recepcao', medicoId: null });
+    u.definirPerfil(a.id, 'admin', 'dra-eva');
+    expect(u.listar().find((x) => x.id === a.id)).toMatchObject({ perfil: 'admin', medicoId: 'dra-eva' });
+  });
+  it('o banco da versão anterior é atualizado sem perder pessoas nem sessões', () => {
+    const pasta = mkdtempSync(join(tmpdir(), 'painel-'));
+    const arquivo = join(pasta, 'antigo.db');
+    const velho = new DatabaseSync(arquivo);
+    velho.exec(`CREATE TABLE usuarios (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, senha_hash TEXT NOT NULL, perfil TEXT NOT NULL CHECK (perfil IN ('recepcao', 'admin')), ativo INTEGER NOT NULL DEFAULT 1, trocar_senha INTEGER NOT NULL DEFAULT 1, criado_em INTEGER NOT NULL) STRICT;
+      CREATE TABLE sessoes (token_hash TEXT PRIMARY KEY, usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, expira_em INTEGER NOT NULL) STRICT;
+      CREATE TABLE tentativas (chave TEXT NOT NULL, em INTEGER NOT NULL) STRICT;
+      CREATE INDEX tentativas_chave ON tentativas (chave, em);
+      INSERT INTO usuarios VALUES (7, 'Ana', 'ana@clinica.com', 'h', 'admin', 1, 0, 1), (9, 'Bia', 'bia@clinica.com', 'h', 'recepcao', 0, 1, 2);
+      INSERT INTO sessoes VALUES ('resumo', 7, 99); PRAGMA user_version = 1;`);
+    velho.close();
+    for (let vez = 0; vez < 2; vez++) {
+      const novo = abrirBanco(arquivo);
+      expect(new Usuarios(novo).listar()).toEqual([
+        { id: 7, nome: 'Ana', email: 'ana@clinica.com', perfil: 'admin', ativo: true, medicoId: null, trocarSenha: false },
+        { id: 9, nome: 'Bia', email: 'bia@clinica.com', perfil: 'recepcao', ativo: false, medicoId: null, trocarSenha: true },
+      ]);
+      expect(novo.prepare('SELECT * FROM sessoes').all()).toMatchObject([{ token_hash: 'resumo', usuario_id: 7 }]);
+      expect(novo.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+      novo.close();
+    }
+    const fim = abrirBanco(arquivo);
+    fim.prepare('DELETE FROM usuarios WHERE id = 7').run();
+    expect(fim.prepare('SELECT * FROM sessoes').all()).toEqual([]);
+    fim.close();
+    rmSync(pasta, { recursive: true });
   });
   it('recusa e-mail repetido', async () => {
     await ana();

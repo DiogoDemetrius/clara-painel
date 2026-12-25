@@ -24,7 +24,7 @@ export async function entrar(_: EstadoEntrada, f: FormData): Promise<EstadoEntra
 /** Só existe no modo demonstração, onde não há dado real. */
 export async function entrarNaDemonstracao(perfil: Perfil) {
   if (!ambiente().MODO_DEMONSTRACAO) redirect('/entrar');
-  await entrarNaSala(perfil === 'admin' ? 'admin' : 'recepcao');
+  await entrarNaSala(perfil === 'admin' || perfil === 'medico' ? perfil : 'recepcao');
   redirect('/');
 }
 

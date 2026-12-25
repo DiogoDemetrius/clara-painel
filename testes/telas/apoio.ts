@@ -33,7 +33,7 @@ export async function abrirDemo(p: Page, rota = '/', perfil = 'administrador') {
     if (!new URL(p.url()).pathname.startsWith('/entrar')) return;
   } else await p.goto(`${DEMO}/entrar`);
   await p.getByRole('button', { name: `Entrar como ${perfil}` }).click();
-  await p.waitForURL(`${DEMO}/`);
+  await p.waitForURL(DEMO + (perfil === 'médico' ? '/meu-dia' : '/'));
   sessoes.set(perfil, await p.context().cookies());
   if (rota !== '/') await p.goto(DEMO + rota);
 }

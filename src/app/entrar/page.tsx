@@ -32,6 +32,9 @@ export default async function PaginaDeEntrada() {
               <form action={entrarNaDemonstracao.bind(null, 'admin')}>
                 <Botao type="submit" tamanho="grande" className="w-full">Entrar como administrador</Botao>
               </form>
+              <form action={entrarNaDemonstracao.bind(null, 'medico')}>
+                <Botao type="submit" tamanho="grande" className="w-full">Entrar como médico</Botao>
+              </form>
             </div>
           ) : (
             <FormularioDeEntrada />

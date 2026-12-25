@@ -52,7 +52,7 @@ test('cadastra um médico, marca com ele e desativa, sem mexer na demonstração
   await expect(outra.getByText('Dra. Lúcia Ramos')).toHaveCount(0);
 });
 
-test('manda à API só o que mudou e mostra a recusa da agenda', async ({ page, request }) => {
+test('@real manda à API só o que mudou e mostra a recusa da agenda', async ({ page, request }) => {
   const senha = criarAdmin('Mel', 'med@testes.example');
   await entrar(page, 'med@testes.example', senha);
   await criarSenha(page, senha, 'uma senha bem comprida');

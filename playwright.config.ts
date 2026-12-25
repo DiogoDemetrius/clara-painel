@@ -13,7 +13,7 @@ export default defineConfig({
   testDir: 'testes/telas',
   timeout: EM_DEV ? 60_000 : 25_000,
   fullyParallel: true,
-  globalTimeout: 240_000,
+  globalTimeout: 420_000,
   workers: EM_DEV ? 2 : 4,
   grepInvert: EM_DEV ? /@real/ : undefined,
   expect: { timeout: EM_DEV ? 15_000 : 5_000 },

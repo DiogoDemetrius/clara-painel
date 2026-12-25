@@ -43,7 +43,7 @@ export function Campo({ rotulo, ajuda, erro, className, type, ...p }: Props) {
 }
 
 /** Escolha curta, com teclado nativo (setas). */
-export function Opcoes({ rotulo, name, opcoes, inicial }: { rotulo: string; name: string; opcoes: { valor: string; texto: string; nota: string }[]; inicial: string }) {
+export function Opcoes({ rotulo, name, opcoes, inicial, aoMudar }: { rotulo: string; name: string; opcoes: { valor: string; texto: string; nota: string }[]; inicial: string; aoMudar?: (valor: string) => void }) {
   return (
     <fieldset className="grid gap-1.5">
       <legend className="mb-1.5 text-corpo font-medium">{rotulo}</legend>
@@ -52,7 +52,7 @@ export function Opcoes({ rotulo, name, opcoes, inicial }: { rotulo: string; name
           key={o.valor}
           className="flex cursor-pointer gap-3 rounded-m border border-linha p-3 transition-colors hover:bg-rebaixo has-checked:border-acao has-checked:bg-acao-suave has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-acao"
         >
-          <input type="radio" name={name} value={o.valor} defaultChecked={o.valor === inicial} className="mt-0.5 size-4 accent-acao outline-none" />
+          <input type="radio" name={name} value={o.valor} defaultChecked={o.valor === inicial} onChange={() => aoMudar?.(o.valor)} className="mt-0.5 size-4 accent-acao outline-none" />
           <span className="text-corpo">
             <span className="block font-medium">{o.texto}</span>
             <span className="text-suave">{o.nota}</span>

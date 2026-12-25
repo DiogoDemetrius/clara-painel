@@ -2,7 +2,7 @@
 
 import { Download, FileText, Pause, Play, X } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
-import { type CSSProperties, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 import { type Arquivo as Dados, familia, mostrarDuracao, mostrarTamanho } from '@/dominio/anexos';
 import { cn } from '../cn';
 
@@ -37,12 +37,19 @@ function Imagem({ src, nome }: { src: string; nome: string }) {
   const [falhou, setFalhou] = useState(false);
   if (falhou) return <Documento src={src} nome={nome} detalhe="Não consegui mostrar a imagem" />;
   return (
+    // Altura fixa: a conversa não pula quando a imagem termina de carregar.
+    <Ampliar src={src} nome={nome} className="-mx-2 -mt-1 block h-52 w-64 max-w-[calc(100%+1rem)] overflow-hidden rounded-m bg-rebaixo">
+      {/* eslint-disable-next-line @next/next/no-img-element -- imagem de paciente não passa pelo otimizador, que guarda cópia em disco */}
+      <img src={src} alt={nome} loading="lazy" onError={() => setFalhou(true)} className="size-full object-cover" />
+    </Ampliar>
+  );
+}
+
+/** Botão que abre a imagem em tela cheia. */
+export function Ampliar({ src, nome, className, children }: { src: string; nome: string; className?: string; children: ReactNode }) {
+  return (
     <D.Root>
-      {/* Altura fixa: a conversa não pula quando a imagem termina de carregar. */}
-      <D.Trigger aria-label={`Ampliar ${nome}`} className="-mx-2 -mt-1 block h-52 w-64 max-w-[calc(100%+1rem)] overflow-hidden rounded-m bg-rebaixo">
-        {/* eslint-disable-next-line @next/next/no-img-element -- imagem de paciente não passa pelo otimizador, que guarda cópia em disco */}
-        <img src={src} alt={nome} loading="lazy" onError={() => setFalhou(true)} className="size-full object-cover" />
-      </D.Trigger>
+      <D.Trigger aria-label={`Ampliar ${nome}`} className={className}>{children}</D.Trigger>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 animate-surgir bg-veu" />
         <D.Content aria-describedby={undefined} className="fixed inset-0 z-50 grid animate-surgir place-items-center p-4 pt-16 md:p-16">

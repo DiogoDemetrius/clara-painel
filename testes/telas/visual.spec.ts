@@ -6,7 +6,7 @@ import { abrirDemo, FOTO } from './apoio';
 /** Captura cada tela em capturas/ e confere acessibilidade AA e rolagem lateral. */
 test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } });
 const TAMANHOS = { computador: { width: 1440, height: 900 }, tablet: { width: 834, height: 1112 }, celular: { width: 390, height: 844 } };
-const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown> }[] = [
+const TELAS: { nome: string; rota: string; perfil?: string; abrir?: (p: Page) => Promise<unknown> }[] = [
   { nome: 'resumo', rota: '/' },
   { nome: 'agenda-dia', rota: '/agenda' },
   { nome: 'agenda-semana', rota: '/agenda?visao=semana' },
@@ -39,6 +39,14 @@ const TELAS: { nome: string; rota: string; abrir?: (p: Page) => Promise<unknown>
   { nome: 'medicos-desativar', rota: '/medicos', abrir: async (p) => { await p.getByRole('button', { name: 'Opções de Dr. Caio Menezes' }).click(); await p.getByRole('menuitem', { name: 'Desativar' }).click(); } },
   { nome: 'equipe', rota: '/equipe' },
   { nome: 'equipe-nova', rota: '/equipe', abrir: (p) => p.getByRole('button', { name: 'Nova pessoa' }).click() },
+  { nome: 'equipe-medico', rota: '/equipe', abrir: async (p) => { await p.getByRole('button', { name: 'Nova pessoa' }).click(); await p.getByRole('radio', { name: /^Médico/ }).check(); } },
+  { nome: 'medico-dia', rota: '/meu-dia', perfil: 'médico', abrir: async (p) => { await p.getByRole('heading', { name: 'Depois' }).waitFor(); } },
+  { nome: 'medico-consulta', rota: '/meu-dia', perfil: 'médico', abrir: async (p) => { await p.getByRole('region', { name: 'Depois' }).getByRole('link').first().click(); await p.getByRole('heading', { level: 1, name: /^(?!Bom dia)/ }).waitFor(); await p.getByRole('button', { name: /^Ampliar foto/ }).locator('img').first().evaluate((i: HTMLImageElement) => i.decode()); } },
+  { nome: 'medico-foto', rota: '/meu-dia', perfil: 'médico', abrir: async (p) => { await p.getByRole('region', { name: 'Depois' }).getByRole('link').first().click(); await p.getByRole('button', { name: /^Ampliar foto/ }).first().click(); await p.getByRole('dialog').getByRole('img').evaluate((i: HTMLImageElement) => i.decode()); } },
+  { nome: 'medico-semana', rota: '/minha-semana', perfil: 'médico' },
+  { nome: 'medico-semana-aberta', rota: '/minha-semana', perfil: 'médico', abrir: (p) => p.getByText(/^Hoje, /).click() },
+  { nome: 'medico-bloquear', rota: '/bloquear', perfil: 'médico', abrir: (p) => p.getByText(/de manhã$/).click() },
+  { nome: 'medico-bloquear-outro', rota: '/bloquear', perfil: 'médico', abrir: (p) => p.getByText('Escolher outro dia e horário').click() },
   { nome: 'conta', rota: '/', abrir: (p) => p.getByRole('button', { name: /^Conta de/ }).click() },
 ];
 
@@ -88,7 +96,7 @@ for (const [tamanho, viewport] of Object.entries(TAMANHOS)) {
       });
       for (const t of TELAS)
         test(t.nome, async ({ page }) => {
-          await abrirDemo(page, t.rota);
+          await abrirDemo(page, t.rota, t.perfil);
           if (t.abrir) await page.waitForLoadState('networkidle'); // a agenda ainda rola até a hora atual
           await t.abrir?.(page);
           await conferir(page, `${t.nome}-${tamanho}-${tema}`);

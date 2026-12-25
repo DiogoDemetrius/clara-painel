@@ -8,7 +8,8 @@ Painel da recepção para clínicas que usam a Clara. Next.js no servidor, API d
 ## Regras que não podem quebrar
 - O `GESTAO_TOKEN` só é usado em `src/servidor/dados/api.ts`. Nunca vai ao navegador, a logs ou ao Git. Não leia nem mostre o `.env`.
 - Nada de paciente no banco do painel, e nenhum nome, telefone ou mensagem em log. O log usa a rota modelo (`/conversas/:telefone`).
-- Toda página e toda ação começa com `exigirSessao()` ou `exigirAdmin()`, direto ou por `comSessao()`. Há um teste para isso.
+- Toda página e toda ação começa com `exigirSessao()`, `exigirAdmin()` ou `exigirMedico()`, direto ou por `comSessao()`, `comoAdmin()` ou `comoMedico()`. Há um teste para isso. `exigirSessao()` recusa o médico; `exigirLogin()` aceita todos e só vale nos três arquivos que o teste lista.
+- A área do médico só chega a pacientes por `src/servidor/medico.ts`, que filtra pela agenda de quem está logado. Mensagens, áudios e telefone nunca vão para ele.
 - Rota da API com telefone ou busca é mascarada no servidor, antes de ir ao navegador. Telefone nunca entra no endereço das páginas: use `referencias()`.
 - O navegador recebe por `/api/avisos` só o tipo do que mudou (e as datas, na agenda), nunca o telefone, e relê a página. Rascunhos e envios ficam só na memória da aba.
 - Arquivos de conversa passam por `/api/anexos` e `/api/arquivos/:ref/:id`, nunca ficam guardados no painel, e só abrem nele os tipos de `abreNoPainel()`. Os botões só aparecem se `GET /clinica` trouxer `anexos`.
