@@ -34,7 +34,8 @@ export default async function Resumo() {
   const hoje = naClinica(agora, c.fuso).data;
   const amanha = somarDias(hoje, 1);
   const d = dados(u);
-  const [agenda, pausadas, pedidos] = await Promise.all([ler(d.agenda(hoje, amanha)), ler(d.conversas({ pausadas: true, limite: 200 })), ler(d.pedidos())]);
+  const [agenda, pausadas, pedidos, alertas] = await Promise.all([ler(d.agenda(hoje, amanha)), ler(d.conversas({ pausadas: true, limite: 200 })), ler(d.pedidos()), u.perfil === 'admin' ? ler(d.alertas(50)) : undefined]);
+  const falhas = alertas?.valor?.itens.filter((a) => agora - Date.parse(a.criado_em) < 86_400_000).length ?? 0;
 
   const doDia = (dia: string) => (agenda.valor?.consultas ?? []).filter((x) => dataDe(x.inicio) === dia);
   const r = resumoDoDia(doDia(hoje));
@@ -97,16 +98,22 @@ export default async function Resumo() {
         <section aria-labelledby="pendencias">
           <h2 id="pendencias" className="flex min-h-9 items-center text-secao font-semibold max-md:min-h-11">Precisa de você</h2>
           <div className="mt-1 grid gap-3">
-            {[pausadas.erro, pedidos.erro].filter(Boolean).slice(0, 1).map((e) => <Recado key={e}>{e}</Recado>)}
-            {abertos.slice(0, 3).map((p) => {
+            {[pausadas.erro, pedidos.erro, alertas?.erro].filter(Boolean).slice(0, 1).map((e) => <Recado key={e}>{e}</Recado>)}
+            {abertos.slice(0, 1).map((p) => {
               const t = textoDoPrazo(p.prazo, hoje);
               return (
                 <Link key={p.id} href="/pedidos" className={cn('flex items-center gap-3 rounded-g px-4 py-3.5', t.dias <= 3 ? 'bg-alerta-suave text-alerta' : 'border border-linha bg-superficie transition-colors hover:bg-rebaixo')}>
-                  <span className="flex-1"><span className="block font-semibold">{TEXTO_DO_PEDIDO[p.tipo]}</span>{t.texto}. Responder até {diaPorExtenso(p.prazo)}.</span>
+                  <span className="flex-1"><span className="block font-semibold">{TEXTO_DO_PEDIDO[p.tipo]}</span>{t.texto}. Responder até {diaPorExtenso(p.prazo)}.{abertos.length > 1 && <span className="block">Mais {abertos.length - 1} {plural(abertos.length - 1, 'pedido aberto', 'pedidos abertos')}</span>}</span>
                   <ArrowRight className="size-4 shrink-0" aria-hidden />
                 </Link>
               );
             })}
+            {falhas > 0 && (
+              <Link href="/alertas" className="flex items-center gap-3 rounded-g border border-linha bg-superficie px-4 py-3.5 transition-colors hover:bg-rebaixo">
+                <span className="flex-1"><span className="block font-semibold">{falhas} {plural(falhas, 'alerta da Clara', 'alertas da Clara')}</span><span className="text-suave">Nas últimas 24 horas</span></span>
+                <ArrowRight className="size-4 text-suave" aria-hidden />
+              </Link>
+            )}
             {ra.aguardando > 0 && (
               <Link href={`/agenda?data=${amanha}`} className="flex items-center gap-3 rounded-g border border-linha bg-superficie px-4 py-3.5 transition-colors hover:bg-rebaixo">
                 <span className="flex-1"><span className="block font-semibold">{ra.aguardando} sem confirmar amanhã</span><span className="text-suave">De {ra.total} {plural(ra.total, 'consulta', 'consultas')}</span></span>
@@ -126,7 +133,7 @@ export default async function Resumo() {
                 })}
               </ul>
             )}
-            {pausadas.valor && pedidos.valor && !abertos.length && !conversas.length && !ra.aguardando && <p className="text-suave">Nada pendente. Bom trabalho.</p>}
+            {pausadas.valor && pedidos.valor && !abertos.length && !conversas.length && !ra.aguardando && !falhas && !alertas?.erro && <p className="text-suave">Nada pendente. Bom trabalho.</p>}
           </div>
         </section>
       </div>

@@ -33,3 +33,9 @@ export function useReler(parada = false) {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', reler); };
   }, [parada, rota]);
 }
+
+/** Para páginas do servidor que só precisam se manter atuais. */
+export function Reler() {
+  useReler();
+  return null;
+}

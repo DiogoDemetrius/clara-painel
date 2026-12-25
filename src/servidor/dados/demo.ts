@@ -5,6 +5,8 @@ import {
 import type { Conversa, ConversaCompleta, Pedido, TipoDePedido } from '@/dominio/conversas';
 import { mesmoTelefone } from '@/dominio/telefone';
 import { DESCONHECIDOS, type Fala, falasComPessoa, falasDaMarcacao, falasDoAssunto, falasDoDesconhecido, falasDoLembrete, falasDoPedido, motivoDe } from './demo-conversas';
+import type { Acesso, Alerta } from '@/dominio/registros';
+import { acessosIniciais, alertasIniciais } from './demo-registros';
 import { ErroDaApi } from './erros';
 import type { FiltroDeConversas, FonteDeDados, NovaConsulta, NovoBloqueio } from './fonte';
 
@@ -86,6 +88,8 @@ export class DadosDeDemonstracao implements FonteDeDados {
   private falas?: Map<string, Fala[]>;
   private readonly excluidos = new Set<string>();
   private readonly registros: Pedido[];
+  private readonly acessos: Acesso[];
+  private readonly avisos: Alerta[];
   private readonly agora: () => number;
   private seq = 0;
 
@@ -96,6 +100,9 @@ export class DadosDeDemonstracao implements FonteDeDados {
       id: PEDIDOS.length - n, telefone: PACIENTES[p.i]!.telefone, tipo: p.tipo, detalhe: p.detalhe, criado_em: ha(p.dias), prazo: somarDias(dataDe(ha(p.dias)), 15),
       atendido_em: p.atendido ? ha(p.atendido.dias) : null, atendido_por: p.atendido?.por ?? null, nota: p.atendido?.nota ?? null,
     }));
+    const haMinutos = (min: number) => this.iso(agora() - min * 60_000);
+    this.acessos = acessosIniciais(dataDe(haMinutos(0)), haMinutos);
+    this.avisos = alertasIniciais(haMinutos);
     for (const [i, min] of COM_A_EQUIPE) this.pausas.set(PACIENTES[i]!.telefone, agora() + (CLINICA.pausa_automatica_minutos - min) * 60_000);
   }
 
@@ -235,6 +242,17 @@ export class DadosDeDemonstracao implements FonteDeDados {
     this.falas!.delete(telefone);
     this.pausas.delete(telefone);
     return { consultas_canceladas: futuras.length, mensagens_apagadas: mensagens, cadastro_apagado: this.nomes.delete(telefone) };
+  }
+
+  async alertas(limite: number) {
+    return { itens: this.avisos.slice(0, limite) };
+  }
+  async auditoria(limite: number) {
+    return { itens: this.acessos.slice(0, limite) };
+  }
+  anotar(usuario: string, metodo: string, rota: string, status: number) {
+    this.acessos.unshift({ id: (this.acessos[0]?.id ?? 0) + 1, usuario, metodo, rota: `/gestao/v1${rota}`, status, criado_em: this.iso(this.agora()) });
+    this.acessos.length = Math.min(this.acessos.length, 500);
   }
 
   private telefoneDe(digitado: string) {

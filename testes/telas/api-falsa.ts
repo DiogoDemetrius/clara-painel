@@ -50,6 +50,11 @@ createServer((req, res) => {
       });
     }
   }
+  if (req.headers['x-gestao-usuario'] === 'adm@testes.example') {
+    const a = (id: number, metodo: string, r: string, status = 200) => ({ id, usuario: 'bia@testes.example', metodo, rota: `/gestao/v1${r}`, status, criado_em: `2027-01-04T09:0${id}:00.000-03:00` });
+    if (rota.pathname === '/gestao/v1/auditoria') return responder(200, { itens: [a(5, 'GET', '/conversas/5561900004444'), a(4, 'GET', '/conversas?busca=Souza'), a(3, 'GET', '/conversas?busca=Souz%61'), a(2, 'POST', '/consultas/evento/cancelar', 404)] });
+    if (rota.pathname === '/gestao/v1/alertas') return responder(200, { itens: [{ id: 2, tipo: 'mensagem não enviada', detalhe: 'numero 5561900004444 recusado', paciente: '***4444', criado_em: '2026-01-04T09:00:00.000-03:00' }] });
+  }
   if (rota.pathname === '/gestao/v1/privacidade') return responder(500, { message: 'x' });
   if (req.method === 'POST' && rota.pathname === '/gestao/v1/consultas') {
     // O primeiro pedido perde a corrida pelo horário; os outros passam.

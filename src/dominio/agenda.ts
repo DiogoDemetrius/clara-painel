@@ -81,6 +81,9 @@ export function tituloDoPeriodo(visao: Visao, data: string) {
   return de.slice(0, 7) === ate.slice(0, 7) ? `${dia(de)} a ${dia(ate)} de ${mesLongo(ate)}` : `${dia(de)} de ${mesLongo(de)} a ${dia(ate)} de ${mesLongo(ate)}`;
 }
 
+/** "Hoje", "Ontem" ou "Terça, 12 de janeiro" */
+export const nomeDoDia = (d: string, hoje: string) => (d === hoje ? 'Hoje' : d === somarDias(hoje, -1) ? 'Ontem' : maiuscula(diaPorExtenso(d)));
+
 /** "ontem às 09:00", "hoje às 09:00" ou "12/01 às 09:00" */
 export function quandoCurto(iso: string, hoje: string) {
   const d = dataDe(iso);

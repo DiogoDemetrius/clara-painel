@@ -2,12 +2,11 @@
 
 import { BellRing, Paperclip } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef } from 'react';
-import { diaPorExtenso, horaDe, somarDias } from '@/dominio/agenda';
+import { horaDe, nomeDoDia } from '@/dominio/agenda';
 import { comNegrito, ehLembrete, MAX_TURNOS, partesDaMensagem, type Turno, turnosPorDia } from '@/dominio/conversas';
 import { cn } from '../cn';
 
 const balao = 'w-fit max-w-[85%] rounded-g px-3.5 py-2.5 wrap-anywhere whitespace-pre-wrap md:max-w-[34rem]';
-const doDia = (d: string, hoje: string) => (d === hoje ? 'Hoje' : d === somarDias(hoje, -1) ? 'Ontem' : diaPorExtenso(d));
 
 /** Paciente à esquerda, Clara à direita, como no celular da clínica. */
 export function Mensagens({ turnos, hoje }: { turnos: Turno[]; hoje: string }) {
@@ -24,8 +23,8 @@ export function Mensagens({ turnos, hoje }: { turnos: Turno[]; hoje: string }) {
     <div role="region" aria-label="Mensagens" tabIndex={0} className="min-h-0 flex-1 px-4 -outline-offset-2! md:overflow-y-auto md:px-6">
       {turnos.length >= MAX_TURNOS && <p className="pt-5 text-center text-legenda text-suave">Mostrando as {MAX_TURNOS} trocas mais recentes.</p>}
       {turnosPorDia(turnos).map((d) => (
-        <section key={d.data} aria-label={doDia(d.data, hoje)}>
-          <h2 className="pt-6 pb-3 text-center text-legenda font-medium text-suave first-letter:uppercase">{doDia(d.data, hoje)}</h2>
+        <section key={d.data} aria-label={nomeDoDia(d.data, hoje)}>
+          <h2 className="pt-6 pb-3 text-center text-legenda font-medium text-suave first-letter:uppercase">{nomeDoDia(d.data, hoje)}</h2>
           <ol className="grid gap-5">
             {d.turnos.map((t, i) => (
               <li key={`${t.em}-${i}`} className="grid grid-cols-1 gap-1.5">

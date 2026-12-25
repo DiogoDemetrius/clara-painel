@@ -6,6 +6,7 @@ import { ambiente } from './ambiente';
 import { abrirBanco } from './banco';
 import { DadosDaApi } from './dados/api';
 import { agoraDaDemonstracao, DadosDeDemonstracao, EQUIPE_DEMO } from './dados/demo';
+import { anotando } from './dados/demo-registros';
 import type { FonteDeDados } from './dados/fonte';
 import { criarReferencias, type Referencias } from './referencia';
 import { Usuarios } from './usuarios';
@@ -43,7 +44,7 @@ function demonstracao() {
 
 export function dados(usuario: Pick<Usuario, 'email'>): FonteDeDados {
   const a = ambiente();
-  if (a.MODO_DEMONSTRACAO) return demonstracao();
+  if (a.MODO_DEMONSTRACAO) return anotando(demonstracao(), usuario.email);
   return new DadosDaApi({ url: a.GESTAO_URL, token: a.GESTAO_TOKEN, usuario: usuario.email });
 }
 
