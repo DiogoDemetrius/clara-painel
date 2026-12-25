@@ -7,6 +7,8 @@ import { ErroDaApi, erroDaResposta, semConexao } from './erros';
 import type { BloqueioCriado, FiltroDeConversas, FonteDeDados, NovaConsulta, NovoAnexo, NovoBloqueio } from './fonte';
 
 type Opcoes = { rota?: Record<string, string>; busca?: Record<string, string | undefined>; corpo?: unknown; formulario?: FormData };
+/** Direto na saída do servidor: em desenvolvimento, o Next repete `console.error` no navegador como se fosse erro da tela. */
+const anotar = (linha: string) => void process.stderr.write(`${linha}\n`);
 export type Config = { url: string; token: string; usuario: string; registrar?: (linha: string) => void };
 
 /** Cliente da API de gestão. Só roda no servidor: é o único lugar que usa o token. */
@@ -76,7 +78,7 @@ export class DadosDaApi implements FonteDeDados {
     return this.#chamar<Mensagem>('POST', '/conversas/:telefone/anexos', { rota: { telefone }, formulario });
   }
   async arquivo(telefone: string, id: number, trecho?: string) {
-    const { url, token, usuario, registrar = console.error } = this.#config;
+    const { url, token, usuario, registrar = anotar } = this.#config;
     const r = await fetch(`${url}/conversas/${encodeURIComponent(telefone)}/mensagens/${id}/arquivo`, {
       headers: { authorization: `Bearer ${token}`, 'x-gestao-usuario': usuario, ...(trecho && { range: trecho }) }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(60_000),
     }).catch(() => undefined);
@@ -128,7 +130,7 @@ export class DadosDaApi implements FonteDeDados {
    * que pode ter telefone ou nome de paciente (LGPD).
    */
   async #chamar<T>(metodo: string, modelo: string, o: Opcoes = {}): Promise<T> {
-    const { url, token, usuario, registrar = console.error } = this.#config;
+    const { url, token, usuario, registrar = anotar } = this.#config;
     const caminho = modelo.replace(/:(\w+)/g, (_, n: string) => {
       const v = o.rota?.[n] ?? '';
       // "." e ".." mudariam a rota chamada.

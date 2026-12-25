@@ -18,6 +18,18 @@ describe('cliente da API de gestão', () => {
     expect(url).toBe('http://api/gestao/v1/clinica');
     expect(o).toMatchObject({ headers: { authorization: `Bearer ${TOKEN}`, 'x-gestao-usuario': 'ana@clinica.com' }, redirect: 'error', cache: 'no-store' });
   });
+  it('anota a falha só na saída do servidor, sem console', async () => {
+    montar(() => Promise.reject(new Error('fora do ar')));
+    const saida = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const tela = vi.spyOn(console, 'error').mockReturnValue();
+    try {
+      await expect(new DadosDaApi({ url: 'http://api/gestao/v1', token: TOKEN, usuario: 'ana@clinica.com' }).agenda('2027-01-04', '2027-01-04')).rejects.toThrow();
+      expect(saida).toHaveBeenCalledWith('API de gestão: GET /agenda sem resposta\n');
+      expect(tela).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
   it.each([
     [409, { codigo: 'horario_ocupado', mensagem: 'Ocupado.' }, 'horario_ocupado', 'Ocupado.'],
     [401, { message: 'Unauthorized' }, 'token_recusado', /suporte/],
